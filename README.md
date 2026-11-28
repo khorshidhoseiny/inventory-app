@@ -1,6 +1,6 @@
 # Inventory app
 
-The root npm workspace contains a React/Vite client in `client/` and an Express API in `server/`. Both use TypeScript. The API connects to MongoDB through Mongoose.
+The root npm workspace contains a React/Vite client in `client/`, an Express API in `server/`, and shared API contracts in `shared/` (imported as `@inventory/shared`). The API connects to MongoDB through Mongoose.
 
 ## Local development
 
