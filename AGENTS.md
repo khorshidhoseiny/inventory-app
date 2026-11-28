@@ -1,0 +1,52 @@
+# AGENTS.md — Inventory Management System
+
+These are persistent instructions for Codex working in this repository.
+
+## Sources of truth and order of precedence
+1. The user's latest explicit instruction in the current task.
+2. `docs/PRD.md` for confirmed product behavior and acceptance criteria.
+3. `TASKS.md` for task scope, dependencies, and progress.
+4. `codex.md` for the execution workflow and reusable task prompts.
+5. The actual repository and running tests for implementation facts.
+
+Read all three documents before proposing work. If a PRD item is marked `[ASSUMPTION]`, treat it as a proposed default, not a user-approved business requirement. Never silently overwrite a confirmed decision. Report contradictions or high-impact unknowns and request a decision when needed.
+
+## System description
+Single-warehouse inventory app using React, TanStack Table, React Hook Form, TanStack Query, Tailwind, shadcn/ui; Node.js, Express, MongoDB. TypeScript, Vite, Mongoose, React Router and Zod are technical assumptions, not irrevocable requirements.
+
+Key business rules:
+- Account roles: `ADMIN` and `STAFF`; statuses: `pending`, `active`, `rejected`, `suspended`.
+- Two independent signup/login methods: email/password OR Telegram QR + bot-generated OTP. Connecting both methods to one account is optional.
+- Only approved, active accounts can access inventory features. Initial Admin is provisioned by a secure backend seed command.
+- Access JWT 15 min; refresh JWT 7 days; separate Secure HttpOnly cookies on production HTTPS; rotation, revocation, CSRF protection, and server-side status/role checks.
+- Telegram-only users may not have email or password. Verify trusted Telegram update identity, bind QR challenges to initiating browsers, and never issue a session on scanning alone.
+- Staff may edit permitted product data, receive, ship, quick increment/decrement, and adjust stock; Staff may not archive/restore or see/change cost price. Reject unauthorized fields at API boundary; omit costs from ALL Staff responses.
+- A product has SKU, title, optional description, category, suppliers, cost and sale prices, quantity. SKU is required and unique; prices and stock cannot be negative.
+- Maintain a single warehouse. Stock is never edited through generic product PATCH.
+- Every committed quantity change has an immutable `StockMovement` containing a User reference, actor snapshot, signed change, final on-hand count, reason, and optional note.
+- Stock mutations must be atomic with their movement records; protect against concurrent overselling and duplicate submissions.
+- Quick + / - changes exactly one unit without a modal. Receive/Ship dialog amount defaults to 1. Adjustment sets final quantity and note is optional.
+- Category deletion is a cascade soft delete of its products, preserving audit history. Product archiving is reversible by Admin and allowed even when quantity > 0.
+- Suppliers are many-to-many with products; supplier reference on Receive is optional.
+- English (default/LTR) and Persian (RTL) UI. User-entered product/category names are displayed verbatim and are NOT auto-translated.
+- Dashboard is operational, not a financial analysis dashboard.
+
+## Work one task at a time
+- Start with a read-only inspection of git status and current code before editing.
+- Work only on the task ID explicitly chosen by the user in `TASKS.md`. Do not auto-start subsequent tasks.
+- Give a short plan, affected paths, risks, and verification steps before edits. For high-impact architecture or external actions, request confirmation.
+- Make the smallest cohesive change that satisfies the task; do not refactor unrelated code.
+- Use existing project conventions. Avoid adding new libraries unless required; state why.
+- Add focused tests for business logic and security where applicable.
+- Do not commit, push, open a PR, deploy, run database migrations on shared environments, or modify cloud credentials without explicit approval.
+- Do not expose credentials, JWTs, OTPs or personal data in source code, test fixtures, logs, responses or commits. Use `.env.example`, never real secrets.
+
+## Done criteria and handoff
+A task is `DONE` only if its acceptance criteria are met and the relevant test/lint/build commands were actually run successfully (or a blocker is explicitly documented). Before marking done:
+1. Summarize changed files and behavior.
+2. Report exact verification commands and observed outcomes; do not invent results.
+3. Note decisions, assumptions, security risks and follow-ups.
+4. Update only the selected task's checkbox and evidence/status note in `TASKS.md` if that edit was authorized as part of the task.
+5. STOP and ask for the next task ID.
+
+If a dependency is incomplete, stop and report it; do not silently skip dependencies.
