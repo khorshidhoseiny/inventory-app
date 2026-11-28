@@ -12,7 +12,7 @@ These are persistent instructions for Codex working in this repository.
 Read all three documents before proposing work. If a PRD item is marked `[ASSUMPTION]`, treat it as a proposed default, not a user-approved business requirement. Never silently overwrite a confirmed decision. Report contradictions or high-impact unknowns and request a decision when needed.
 
 ## System description
-Single-warehouse inventory app using React, TanStack Table, React Hook Form, TanStack Query, Tailwind, shadcn/ui; Node.js, Express, MongoDB. TypeScript, Vite, Mongoose, React Router and Zod are technical assumptions, not irrevocable requirements.
+Single-warehouse inventory app using TypeScript, React, Vite, React Router, TanStack Table, React Hook Form, TanStack Query, Tailwind, shadcn/ui and react-i18next in the client, with Node.js, Express, Zod, Mongoose and MongoDB in the server.
 
 Key business rules:
 - Account roles: `ADMIN` and `STAFF`; statuses: `pending`, `active`, `rejected`, `suspended`.
@@ -34,6 +34,8 @@ Key business rules:
 ## Work one task at a time
 - Start with a read-only inspection of git status and current code before editing.
 - Work only on the task ID explicitly chosen by the user in `TASKS.md`. Do not auto-start subsequent tasks.
+- Treat every feature task as an end-to-end vertical slice. Complete its persistence, API, authorization, client experience, English and Persian copy, and focused tests in the same task.
+- Do not mark a feature task complete while its defined client or server path remains a mock or an unintegrated partial implementation.
 - Give a short plan, affected paths, risks, and verification steps before edits. For high-impact architecture or external actions, request confirmation.
 - Make the smallest cohesive change that satisfies the task; do not refactor unrelated code.
 - Use existing project conventions. Avoid adding new libraries unless required; state why.
