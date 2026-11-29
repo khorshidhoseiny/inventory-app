@@ -11,15 +11,26 @@ These are persistent instructions for Codex working in this repository.
 
 Read all three documents before proposing work. If a PRD item is marked `[ASSUMPTION]`, treat it as a proposed default, not a user-approved business requirement. Never silently overwrite a confirmed decision. Report contradictions or high-impact unknowns and request a decision when needed.
 
+## Agent skills
+
+### Issue tracker
+
+Work is tracked in the root `TASKS.md` using task IDs, dependencies, acceptance criteria, and verification evidence. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+This repository uses a single-context domain layout with an optional root `GLOSSARY.md` and ADRs under `docs/adr/`. See `docs/agents/domain.md`.
+
 ## System description
 Single-warehouse inventory app using TypeScript, React, Vite, React Router, TanStack Table, React Hook Form, TanStack Query, Tailwind, shadcn/ui and react-i18next in the client, with Node.js, Express, Zod, Mongoose and MongoDB in the server.
 
 Key business rules:
 - Account roles: `ADMIN` and `STAFF`; statuses: `pending`, `active`, `rejected`, `suspended`.
-- Two independent signup/login methods: email/password OR Telegram QR + bot-generated OTP. Connecting both methods to one account is optional.
+- Public registration can begin from the Email tab or the Telegram QR + bot-generated OTP tab. Both flows require name, one globally unique email, password and confirmation, verified email ownership, and Admin approval before inventory access.
 - Only approved, active accounts can access inventory features. Initial Admin is provisioned by a secure backend seed command.
 - Access JWT 15 min; refresh JWT 7 days; separate Secure HttpOnly cookies on production HTTPS; rotation, revocation, CSRF protection, and server-side status/role checks.
-- Telegram-only users may not have email or password. Verify trusted Telegram update identity, bind QR challenges to initiating browsers, and never issue a session on scanning alone.
+- Telegram is an optional additional sign-in method on the same User. Verify the trusted Telegram update identity, bind QR challenges to initiating browsers, and never issue a session on scanning alone.
+- Verified email is immutable in the first release. Identity and access state changes use append-only sanitized audit events.
 - Staff may edit permitted product data, receive, ship, quick increment/decrement, and adjust stock; Staff may not archive/restore or see/change cost price. Reject unauthorized fields at API boundary; omit costs from ALL Staff responses.
 - A product has SKU, title, optional description, category, suppliers, cost and sale prices, quantity. SKU is required and unique; prices and stock cannot be negative.
 - Maintain a single warehouse. Stock is never edited through generic product PATCH.

@@ -1,7 +1,8 @@
 # Inventory Management System — Product Requirements Document (PRD)
 
-**Version:** 2.0 — consolidated discovery draft  
-**Date:** 2026-11-28  
+**Version:** 2.1 — Phase 1 identity decisions
+
+**Date:** 2026-11-29
 **Repository:** https://github.com/khorshidhoseiny/inventory-app  
 **Status:** Feature decisions consolidated; explicitly marked technical assumptions remain open  
 **Scope:** Single warehouse, multiple users, public registration with Admin approval, two independent authentication methods, supplier management, bilingual UI
@@ -19,8 +20,8 @@ Build a full-stack, responsive inventory management application for **one wareho
 3. Support efficient quick changes in the products table and explicit Receive/Ship/Adjustment dialogs.
 4. Allow role-appropriate product updates without revealing purchase costs to Staff.
 5. Preserve historical records even when categories and products are operationally removed.
-6. Permit independent Email/Password and Telegram QR + OTP authentication, with optional linking of both methods to one account.
-7. Require administrative approval of public registration requests.
+6. Support email/password sign-in and optional Telegram QR + OTP sign-in to the same User.
+7. Require verified email ownership and Admin approval before a public applicant gains inventory access.
 
 ### 1.2 Out of scope for v2 MVP [CONFIRMED or carried forward]
 
@@ -40,9 +41,9 @@ Multi-warehouse inventory, orders/invoices, checkout/payment processing, financi
 | HTTP framework | Express.js |
 | Database | MongoDB |
 
-**[ASSUMPTION]** TypeScript end-to-end, Vite, React Router, Zod for validation, Mongoose for database models, and a maintained i18n solution (e.g., react-i18next) will be used. Suggested organization: `client/`, `server/`, `docs/` in the existing GitHub repository; do not assume code exists in that repository.
+**[CONFIRMED]** Use TypeScript in the React/Vite client and Express server, with React Router, react-i18next, Zod and Mongoose. The monorepo contains `client/`, `server/` and `docs/`.
 
-**[ASSUMPTION]** Use a same-origin production deployment (reverse proxy exposing the API under `/api/v1`) to simplify secure cookie and CSRF handling. Use MongoDB replica-set-capable infrastructure for multi-document transactions.
+**[CONFIRMED]** Serve the client and `/api/v1` from one production origin. Use replica-set-capable MongoDB for multi-document transactions. [Architecture](architecture.md)
 
 ## 3. Actors, Roles, and Account Lifecycle
 
@@ -54,7 +55,7 @@ Multi-warehouse inventory, orders/invoices, checkout/payment processing, financi
 |---|:---:|:---:|
 | View Dashboard and nonfinancial inventory | Yes | Yes |
 | View Products, Categories and Stock History | Yes | Yes |
-| Add product | Yes | **[ASSUMPTION] No** |
+| Add product | Yes | No |
 | Edit product title, description, SKU, category, sale price | Yes | Yes |
 | View or modify cost price | Yes | No |
 | Modify quantity via Receive and Ship | Yes | Yes |
@@ -65,6 +66,7 @@ Multi-warehouse inventory, orders/invoices, checkout/payment processing, financi
 | View suppliers and select supplier on Receive | Yes | Yes |
 | Create, edit, soft-delete supplier | **[ASSUMPTION] Yes** | **[ASSUMPTION] No** |
 | Approve/reject registrations and suspend accounts | Yes | No |
+| Promote active Staff or demote another Admin | Yes | No |
 | Create Staff accounts / manage Staff password resets | Yes | No |
 
 **Important:** Roles must be enforced on the server with endpoint- and field-level authorization, not just through hidden UI actions. In particular, `costPrice` must be **omitted entirely** from Staff responses (including nested product objects, error messages, exports, and aggregates). Staff PATCH requests containing unauthorized fields must be rejected.
@@ -73,61 +75,63 @@ Multi-warehouse inventory, orders/invoices, checkout/payment processing, financi
 
 `pending`, `active`, `rejected`, `suspended`.
 
-- **pending:** public registration submitted; may not use application functionality.
-- **active:** approved by Admin; may authenticate and use role-authorized functionality.
-- **rejected:** Admin declined registration; may not access the application.
-- **suspended:** Admin disabled an existing approved account; all sessions must be revoked.
+- **Pending** begins when a public registration is submitted. Before verifying email, the applicant sees a prompt to check their inbox. After verification, the applicant sees “Email verified. Your request is awaiting Admin approval” and appears in the Admin review queue. Both stages have status `pending` and grant no inventory access.
+- **Active** authorizes sign-in and role-permitted features. For public applicants, an Admin must approve the email-verified pending record.
+- **Rejected** records an Admin's decision to decline a verified application. The identity stays reserved. Only an Admin can reopen that same record as pending.
+- **Suspended** blocks an existing User immediately and revokes all their sessions. An Admin may reactivate a suspended User. An email link cannot reverse suspension or rejection.
 
-**[ASSUMPTION]** A new public applicant always receives role `STAFF`. Admin grants/changes any elevated permissions separately; self-registration cannot select an elevated role. A rejected applicant cannot self-reactivate. Admin may restore a suspended account to `active`.
+Public registration assigns `STAFF` and rejects requests that supply a role. After a review decision is saved, email the result to the verified address. Approval mail confirms activation and links to sign-in. Rejection mail tells the applicant that the access request was declined.
 
 ### 3.3 Provisioning first Admin [CONFIRMED]
 
-Create the first Admin via a secure server-side setup/seed command, **not** on the first public registration. Setup must be idempotent and protected from repeated privilege creation. **[ASSUMPTION]** Prevent suspension of the last active Admin.
+Create the initial Admin through an idempotent server-side seed. Read the initial name, normalized email and password from protected environment variables or interactive standard input, never command-line arguments. Apply the normal password policy. If an Admin already exists, exit without creating another privileged User. A rerun for the same seeded Admin is a no-op; conflicting existing identity data fails safely.
 
-## 4. Two Independent Registration and Login Methods
+An Admin can promote an active, email-verified Staff User to Admin or demote another Admin to Staff. An Admin cannot change their own role. Protect the last active Admin from demotion and suspension. Role changes and suspension/reactivation require a successful password check in the Admin's current session within the last 10 minutes.
+
+An Admin can invite a Staff member by name and email. Keep the invitation separate from User records until redemption. The single-use invitation expires after 72 hours. Sending a replacement invalidates its predecessor and is limited to three invitations per address per hour. An existing User email cannot be invited. Redeeming the link proves email ownership, lets the recipient set and confirm a password, and creates an active Staff User because the Admin already authorized access.
+
+## 4. Registration and Login Methods
 
 ### 4.1 Email + Password [CONFIRMED]
 
-**Sign up:** Applicant supplies name, email, password and confirmation; backend validates and creates a `pending` account. Admin approves/rejects it. **[ASSUMPTION]** Verify email ownership using a one-time email verification link before approval or at least before first password-based login; an entered email address alone is not proof of ownership.
+On the Email tab of `/register`, collect **Name**, **Email**, **Password** and **Confirm password** together. Trim the name, preserve its Unicode text and require 1–100 characters. Trim and lowercase the email before validation and uniqueness checks, with a maximum length of 254 characters. Require matching passwords of 12–128 characters, including Unicode and spaces, without character-class rules. Use the maintained `argon2` package and Argon2id with 64 MiB of memory, three iterations, parallelism one, a 16-byte random salt and a 32-byte digest. Lock the compatible package release in the workspace lockfile.
 
-**Sign in:** Active user submits email and password. Server verifies a secure password hash and account status, then creates a session and sets both token cookies. `pending`, `rejected`, and `suspended` accounts must not receive an application session.
+Both registration tabs use the same submission and approval rules. Reserve one normalized email address per User across all statuses and reject duplicate registrations. A successful submission creates a pending Staff User and sends a verification link through Brevo SMTP using Nodemailer. Store only the hash of the random 32-byte verification token. The link is single-use, valid for 24 hours and replaced on resend. Limit verification emails to three per address and three per IP per hour. Clicking the valid link verifies the address and admits the pending application to Admin review (§3.2).
+
+Keep an email-unverified pending registration for seven days. During that period, a repeated signup with the same normalized email returns the same public “Check your email” outcome, may send a rate-limited replacement verification link, and never replaces the stored name, password hash or provisional Telegram identity. After seven days, remove the unverified registration and release its email and provisional Telegram identity. Email-verified applications awaiting Admin review do not expire automatically.
+
+On the Email tab of `/login`, verify the email and password and issue the session cookies in §5 only for an active User.
 
 ### 4.2 Telegram QR + OTP [CONFIRMED]
 
-**Sign up:** Applicant selects Telegram registration with **no email requirement**. Website displays a short-lived, single-use QR code and a clickable Telegram deep link. User opens the official bot and completes the bot flow. Backend associates the browser's pending challenge with the authenticated Telegram `from.id` supplied by the Telegram Bot API; the trusted **Telegram Bot service generates and sends** an OTP and securely stores only its hash in the shared verification store. User enters OTP on the original website challenge. On success, create a `pending` account with a Telegram identity and name from the Telegram profile. Admin must approve it before login.
+1. In the Telegram tab of `/register` or `/login`, show the QR code, **Open Telegram** link, instructions to press **Start** in the bot, a five-minute countdown and **Start over**.
+2. The trusted bot handler associates the authenticated Telegram `from.id` with the original browser challenge and sends an OTP. The User enters the code in that browser. Scanning the QR or pressing Start alone grants no access.
+3. For an unlinked identity on the registration tab, successful OTP verification opens **one form** with **Name**, **Email**, **Password** and **Confirm password**. Prefill Name from the Telegram profile's first and last names when available and allow the applicant to edit it. Submit all four fields together using the verified Telegram identity bound to this registration. Apply the same email uniqueness, verification, pending queue and Admin decision rules as email signup. An existing email cannot create a second User or automatically link Telegram to its owner.
+4. For an identity already linked to an active User, either Telegram tab signs in to that same User after OTP verification. Subsequent Telegram sign-ins require no email or password entry. The login tab authenticates existing Users. Users in any non-active status receive no inventory session. Signing in on a new device keeps existing sessions available.
 
-**Sign in:** Existing Telegram-linked account selects Telegram login. Website displays QR/deep link for a fresh single-use browser-bound challenge. User opens bot; the trusted bot handler receives an authenticated Telegram update, **generates and sends** a fresh OTP, and stores the hash in the shared challenge record. User types OTP into the original website challenge. Backend validates the OTP, challenge binding, Telegram mapping, expiry/attempts, and `active` status before issuing session cookies.
+### 4.3 Optional linking of Telegram [CONFIRMED]
 
-**Clarification:** A Telegram bot update proves control of a particular Telegram account; it does **not** prove legal identity or ownership of an unrelated email address. QR scanning or pressing Start alone must never issue tokens.
+An active User can connect Telegram in Profile/Security by proving control of the Telegram identity with the browser-bound bot challenge. Before starting a link or disconnecting Telegram, verify that the current session has a successful password check within the last 10 minutes. Otherwise prompt for the current password. Session refresh and Telegram login do not establish this proof.
 
-### 4.3 Optional linking of both methods [CONFIRMED]
+Each Telegram ID belongs to at most one User. Reject collisions, including concurrent link attempts. Users can disconnect Telegram from their profile even if they have lost access to the bot. This disables future Telegram sign-ins and invalidates outstanding login codes for that link. Email/password access remains available. Existing authenticated inventory sessions remain signed in.
 
-- A user can remain email-only or Telegram-only.
-- From an authenticated Profile/Settings screen, a user can link a verified Telegram identity to an email/password account.
-- A Telegram-only user may add email/password credentials after proving ownership of the email. **[ASSUMPTION]** This is included in MVP under Profile/Security.
-- Linking never creates a second account; a Telegram ID and verified email may be associated with only **one** User each.
-- If an identity is already linked elsewhere, reject linking; **do not merge accounts automatically**.
-- **[ASSUMPTION]** Require recent re-authentication (password or Telegram challenge) before adding/removing login methods; prohibit removal of the sole usable authentication method.
+The verified email is immutable in the first release. Profile/Security displays it but neither the User nor an Admin can edit it. An applicant who submitted an incorrect address must let the unverified request expire or have the request rejected, then register again with the correct email.
 
 ### 4.4 Password recovery [CONFIRMED]
 
-- Email/password account: secure, expiring email reset link.
-- If Telegram is linked, a Telegram OTP reset path is also available.
-- Telegram-only account has no password to recover until it adds email/password credentials.
-- Admin may initiate a Staff password reset as agreed in v1; **[ASSUMPTION]** Admin issues a time-limited reset invitation rather than learning or setting a plaintext password.
-- Password reset invalidates existing sessions. Response text must not leak whether an email/identity exists.
+The **Forgot password?** link opens `/forgot-password` with an email field, **Send reset link** and **Back to sign in**. Recovery uses a link sent to the verified email address through Nodemailer and Brevo SMTP. Return the same public response whether or not the address belongs to a User. Send recovery mail for active Users, suspended Users, and email-verified pending applicants. A reset does not change status, so suspended Users remain blocked and pending applicants remain pending. Do not send recovery mail for rejected Users or email-unverified registrations. An Admin may initiate this email flow for eligible Staff.
 
-### 4.5 OTP and Telegram integration controls [ASSUMPTION — security defaults]
+Reset links are single-use and expire after 30 minutes. Sending a fresh link invalidates its predecessor. Limit reset emails to three per address in any rolling hour. A successful reset revokes all sessions and retains the User's status.
 
-- Generate OTP securely **inside the trusted server-side Telegram Bot service/handler** (as requested); persist only its hash in the same trusted challenge store used by Express. The bot must not independently authorize application login or mint session cookies.
-- OTP: 6 digits, expires in **5 minutes**, single use; maximum **5 verification attempts** per challenge.
-- Persist only hashed OTPs, challenge metadata, `purpose` (`signup`, `login`, `link`, `password_reset`) and expiry; never log the OTP.
-- Limit OTP generation and resends by account, Telegram ID, browser challenge and IP. A resend invalidates the prior code.
-- Use cryptographically random deep-link tokens; do not embed user credentials, JWTs, or raw OTPs in the QR.
-- Bind challenge to initiating browser using a separate secure nonce/cookie and enforce purpose, expiration, one-time redemption, and anti-replay checks.
-- Validate Telegram webhook authenticity using the bot secret header plus a protected HTTPS endpoint and allow only trusted backend-to-bot communication.
-- Handle expired or abandoned QR challenges and Telegram bot blocking. Do not reveal existing user identity to a scanner before successful verification.
-- **[ASSUMPTION]** Use an app-specific Telegram bot; any reuse of an existing bot must be explicitly authorized and its integration boundaries reviewed.
+Persist an email-delivery job for verification, invitation, review outcome and password recovery messages. A database state change is not rolled back when Brevo is temporarily unavailable. Retry failed jobs with bounded backoff, expose pending or failed delivery to the initiating Admin where applicable, and allow a safe manual retry. A resend still follows the relevant replacement and rate-limit rules.
+
+### 4.5 OTP and Telegram integration controls [CONFIRMED]
+
+- Use a dedicated production bot and separate credentials or a mocked bot in development and tests. The Express HTTPS webhook validates Telegram's secret header before trusting the update.
+- The QR and clickable link carry a random, single-use challenge token. Bind the challenge to the originating browser and purpose (`signup`, `login` or `link`). Hash random verification, reset, invitation and challenge tokens with SHA-256. The trusted bot handler generates a six-digit OTP and stores a keyed HMAC-SHA-256 digest using an environment secret before sending it through the Telegram Bot API. Only the application server may issue an inventory session.
+- Accept the OTP once, before the end of the original five-minute countdown. The fifth incorrect entry closes the challenge. **Start over** invalidates the old challenge and starts a fresh one. Handle expiry, abandoned challenges and bot delivery failure in the UI.
+- Allow at least 60 seconds between code sends to the same Telegram ID and at most five sends per ID in any rolling hour, including first sends, resends and restarts. A resend for a challenge invalidates its previous code. Enforce expiry, attempt and delivery limits on the server across requests.
+- Keep raw codes, credentials and JWTs out of logs and QR payloads. Return only sanitized challenge progress to the initiating browser.
 
 ## 5. JWT Sessions and Secure Cookies
 
@@ -142,11 +146,15 @@ Create the first Admin via a secure server-side setup/seed command, **not** on t
 | Rotation | Refresh token replaced and predecessor invalidated on each refresh [CONFIRMED] |
 | Logout | Revoke active refresh session; remove cookies [CONFIRMED] |
 | Suspension | Revoke **all** user sessions; block access immediately [CONFIRMED] |
-| Password reset | Revoke previous sessions [ASSUMPTION] |
+| Password reset | Revoke all sessions [CONFIRMED] |
 
-**[ASSUMPTION] Cookie policy:** `SameSite=Lax` for same-site deployment; host-only cookies; access cookie scoped appropriately for API use; refresh cookie scoped to auth endpoints where possible; no cookie `Domain` unless deployment requires it. `__Host-` or `__Secure-` cookie naming prefixes may be used only with compatible `Path` / `Secure` settings. `Secure` cookie requirements apply to production HTTPS; local development configuration may differ explicitly.
+**[CONFIRMED] Cookie policy.** In production, use host-only, HttpOnly and Secure cookies named `__Secure-inventory_access` and `__Secure-inventory_refresh`. Access uses `SameSite=Lax` and `Path=/api/v1`. Refresh uses `SameSite=Strict` and `Path=/api/v1/auth`. Local HTTP uses `inventory_access` and `inventory_refresh` without the Secure prefix or flag through the Vite proxy.
 
-**[ASSUMPTION] Session model:** Store session ID, user reference, hashed current refresh-token identifier, expiry, last-used timestamp, revocation metadata and token family. Detect refresh-token replay and revoke the affected family. Refresh/logout require server-side checks. Authorize every protected request against active account status and session revocation (or a strictly equivalent strategy), rather than relying on an unexpired access JWT alone. Add origin validation and robust CSRF protection for mutating cookie-authenticated requests, especially across origins. Restrict credentialed CORS to explicit allowlisted origins.
+**[CONFIRMED] Session model.** Each login creates a separate refresh-token family. Persist hashed refresh identifiers, expiry and revocation data. Rotate atomically and revoke the affected family on reuse. Coordinate browser tabs sharing a session. Check current User status and session revocation on protected requests. Ordinary logout revokes the current session only. Password reset and suspension revoke every User session. Telegram disconnection preserves existing sessions.
+
+Validate the origin of state-changing browser requests and require a session-bound CSRF token in `X-CSRF-Token`. Expose it through `GET /auth/csrf`, keep it in client memory and rotate it with the authenticated session. Do not place it in localStorage or sessionStorage. The Telegram webhook uses its own secret-header check.
+
+Rate-limit password login by normalized email and IP to 10 failed attempts in a rolling 15-minute window. Return the same invalid-credentials response for an unknown email and a wrong password. Apply the rate limit without persistently locking the User. After a correct password, return localized status feedback for pending, rejected or suspended Users without issuing cookies.
 
 ## 6. Information Architecture and Pages
 
@@ -162,7 +170,7 @@ Create the first Admin via a secure server-side setup/seed command, **not** on t
 - `/suppliers`
 - `/users` (Admin)
 - `/profile`
-- `/login`, `/register`, `/registration-status`
+- `/login`, `/register`, `/registration-status`, `/forgot-password`
 
 ### 6.1 Dashboard [CONFIRMED]
 
@@ -193,7 +201,7 @@ Required visible columns: **Product**, **Change**, **On Hand**, **By**, **Note**
 
 - Change uses signed values, e.g. `+3`, `−1`.
 - On Hand is **quantity after** the movement.
-- By uses the stored User reference, alongside historical actor name and any known email; for Telegram-only accounts without email, display Telegram username if available, otherwise a stable user identifier. **Never invent an email.**
+- By displays the stored User reference and historical actor snapshot. For a snapshot missing email, use the recorded Telegram username if available, otherwise the stable User identifier.
 - Reason: Receive, Ship, Adjustment, or Initial Stock. **Source** distinguishes a quick table action from a modal action (without turning quick actions into a different inventory reason).
 - Filters: search, reason and date range; pagination and descending chronological default [ASSUMPTION].
 - Movements cannot be edited or deleted. Corrections require a subsequent authorized Adjustment.
@@ -209,13 +217,12 @@ Standalone Suppliers page **[ASSUMPTION: confirmed direction, detailed UX inferr
 
 **[ASSUMPTION]** Deleting a supplier prevents new selection but does not invalidate historical product links or movement audits. Staff can view suppliers and select them on receipts; Admin manages supplier records.
 
-### 6.7 Authentication, Profile, Admin Users [CONFIRMED + ASSUMPTIONS]
+### 6.7 Authentication, Profile, Admin Users [CONFIRMED]
 
-- Login has two distinct options: Email/Password; Telegram QR + OTP.
-- Registration has two distinct options: Email/Password; Telegram QR + OTP. Neither requires the other.
-- Pending status page explains that Admin approval is needed.
-- Admin Users page lists registration state and role; Admin can approve, reject, suspend, reactivate, create Staff account, and trigger password reset.
-- Profile/Security screen supports linking the other login method and viewing account status. **[ASSUMPTION]** Security-sensitive linking requires recent reauthentication.
+- The centered Login and Registration forms have Email and Telegram tabs. Both registration paths use the four fields in §4. The Telegram path displays them after OTP verification for a new identity.
+- Registration Status distinguishes “Check your email” from “Awaiting Admin approval.” Provide both English LTR and Persian RTL states.
+- The Admin Users page separates the verified pending review queue from general User management. It supports review decisions, Staff invitations, suspension/reactivation, reopening a rejected application and initiating email password recovery. It does not edit a User's email.
+- Profile/Security shows User status and the read-only verified email, and offers Telegram linking and disconnection under the recent-password rule in §4.3.
 
 ## 7. Pricing and Catalog Rules
 
@@ -302,13 +309,14 @@ Types below describe application data, not literal Mongoose syntax. All models h
 interface User {
   _id: ObjectId;
   name: string;
-  email?: string | null;                  // required for email/password accounts
-  passwordHash?: string | null;           // absent for Telegram-only accounts
+  email: string;                          // normalized and globally unique
+  emailVerifiedAt?: Date | null;
+  passwordHash: string;
   telegramUserId?: string | null;         // from verified Telegram API update
   telegramUsername?: string | null;
   role: 'ADMIN' | 'STAFF';
   status: 'pending' | 'active' | 'rejected' | 'suspended';
-  authMethods: Array<'password' | 'telegram'>; // derived or maintained consistently
+  authMethods: Array<'password' | 'telegram'>; // password plus Telegram when linked
   approvedBy?: ObjectId | null;
   approvedAt?: Date | null;
   createdAt: Date;
@@ -316,7 +324,7 @@ interface User {
 }
 ```
 
-Indexes: unique **partial** normalized email, unique **partial** Telegram user ID. Must support users without email and without passwordHash, but every approved user must have at least one usable login method. `approvedBy` references an Admin.
+Enforce a unique index on normalized email across all statuses and a unique partial index on an assigned Telegram user ID. Record email verification separately from Admin approval (`approvedAt` and `approvedBy`). Keep an unredeemed Staff invitation or an unfinished Telegram challenge separate from a registered User. A pending applicant can enter the review queue only when `emailVerifiedAt` is present. Track the seven-day expiry of an unverified pending registration and clean it up without affecting verified pending applications.
 
 ### 9.2 `Category`
 
@@ -416,6 +424,7 @@ interface AuthSession {
   expiresAt: Date;
   revokedAt?: Date | null;
   lastUsedAt?: Date;
+  lastPasswordVerifiedAt?: Date; // current session's successful password check
   createdAt: Date;
 }
 ```
@@ -427,7 +436,7 @@ Record family/session revocations and ensure rotation is single-use. **[ASSUMPTI
 ```ts
 interface TelegramVerification {
   _id: ObjectId;
-  purpose: 'signup' | 'login' | 'link' | 'password_reset';
+  purpose: 'signup' | 'login' | 'link';
   browserChallengeHash: string;
   deepLinkTokenHash: string;
   otpHash?: string;
@@ -440,15 +449,17 @@ interface TelegramVerification {
 }
 ```
 
-Protect against replay, browser-session swapping, forged bot updates, OTP guessing and registration enumeration. Use a TTL index.
+Bind OTP verification to the originating browser and intended operation. For a new registration, retain server-verifiable proof of the Telegram ID until the four-field form is submitted. Consume that proof once. Enforce the per-ID send limit across fresh challenges as well as resends. Expired challenge records can be cleaned up with a TTL index.
 
-### 9.8 `PasswordResetToken` [ASSUMPTION]
+### 9.8 Email verification and password reset tokens
 
-Time-limited, single-use reset token **hash** bound to user/purpose; no plaintext token in storage. Required for the confirmed email password-reset pathway.
+Store a token hash bound to a User, purpose, expiry and redemption state. A verification token proves email ownership. A reset token permits changing the password. Redemption and replacement are single-use per purpose. Apply the distinct expiry and resend limits in §§4.1 and 4.4.
 
-### 9.9 Optional `AuditEvent` [ASSUMPTION, recommended]
+### 9.9 `AuditEvent` [CONFIRMED for identity and access]
 
-Operational actions that do **not** change quantity (category soft-delete, account approval/suspension, product archive) should be independently audited without misrepresenting them as Stock Movements. Whether to include this collection in MVP is a technical planning decision; StockMovement remains mandatory for stock changes.
+Store append-only audit events for first-Admin provisioning, email verification, registration approval/rejection/reopening, Staff invitation redemption, suspension/reactivation, role changes, password reset, Telegram link/disconnection, successful login/logout and refresh-token replay response. Record event type, timestamp, actor User when present, subject User when present, and sanitized metadata. Never record passwords, password hashes, raw tokens, OTPs, SMTP credentials or Telegram bot secrets.
+
+Later phases may add product, category and supplier lifecycle events to the same model. Audit retention remains a deployment decision.
 
 ## 10. REST API Contract (Draft v2)
 
@@ -458,22 +469,27 @@ All application routes under `/api/v1`. JSON response envelope **[ASSUMPTION]**:
 
 | Method | Endpoint | Purpose | Notes |
 |---|---|---|---|
-| POST | `/auth/register/email` | Submit Email/Password registration | Creates pending Staff applicant |
-| POST | `/auth/login/password` | Login by email/password | Active accounts only; Set-Cookie x2 |
-| POST | `/auth/telegram/challenges` | Create signup/login/link/reset QR challenge | Purpose-specific and rate-limited |
-| GET | `/auth/telegram/challenges/:id` | Read sanitized challenge state | Browser-bound; no user enumeration |
-| POST | `/auth/telegram/verify-otp` | Verify Telegram OTP | Signup -> pending; login -> session cookies |
+| POST | `/auth/register/email` | Submit four-field registration form | Reserve unique email, create pending Staff and send verification email |
+| POST | `/auth/email/verify` | Redeem verification token | Mark email verified and make pending application eligible for review |
+| POST | `/auth/email/resend` | Request another verification email | Rate-limited replacement of previous verification link |
+| POST | `/auth/login/password` | Sign in with email and password | Active User only, two session cookies |
+| POST | `/auth/telegram/challenges` | Start signup, login or authenticated linking | Browser-bound QR and deep link, subject to delivery limits |
+| GET | `/auth/telegram/challenges/:id` | Read sanitized challenge state | Only the initiating browser can read progress |
+| POST | `/auth/telegram/verify-otp` | Redeem code in its originating browser | For signup, return a one-use continuation for a new identity, or sign in an already-linked active User. For login, require a linked active User |
+| POST | `/auth/register/telegram` | Finish signup with four required fields | Consume verified signup continuation, reserve unique identities and send verification email |
+| POST | `/auth/invitations/accept` | Redeem a Staff invitation | Single-use within 72 hours; create active Staff after password setup |
 | POST | `/auth/refresh` | Refresh JWT session | Rotate refresh cookie atomically |
 | POST | `/auth/logout` | Logout current session | Revoke refresh family/current session |
+| GET | `/auth/csrf` | Obtain a session-bound CSRF token | Client keeps it in memory |
 | GET | `/auth/me` | Current authenticated user | No password hash / sensitive token |
-| POST | `/auth/password/forgot` | Request email reset link | Anti-enumeration response |
-| POST | `/auth/password/reset` | Redeem email reset link | Invalidate sessions |
-| POST | `/auth/telegram/password-reset` | Password reset using linked Telegram OTP | Challenge validation required |
-| POST | `/profile/link-telegram` | Begin/complete account linking | Step-up authentication |
-| POST | `/profile/add-email-password` | Add verified email/password to Telegram-only account | Avoid auto-merge |
+| POST | `/auth/password/forgot` | Request a reset email | Generic response and a maximum of three sends per address per hour |
+| POST | `/auth/password/reset` | Redeem the latest single-use email link | 30-minute expiry, revoke all sessions on success |
+| POST | `/auth/reauthenticate` | Verify the current password | Record a successful proof in this session |
+| POST | `/profile/link-telegram` | Complete an authenticated link challenge | Recent password proof, verified Telegram ID and uniqueness check |
+| DELETE | `/profile/link-telegram` | Disconnect Telegram | Recent password proof, invalidate outstanding codes for the link |
 | POST | `/auth/telegram/webhook` | Receive Telegram Bot API events | Protected webhook secret; publicly routed but verified |
 
-**[ASSUMPTION]** Exact endpoint naming and separation into challenge-initiate / verify / consume operations can be refined during implementation, but no route may bypass the required OTP + active-account check.
+**[ASSUMPTION]** Endpoint names may be refined during implementation. Each signup continuation and linking proof is scoped to its purpose. Both sign-in methods enforce the active-User check.
 
 ### 10.2 Products and inventory
 
@@ -512,15 +528,17 @@ All application routes under `/api/v1`. JSON response envelope **[ASSUMPTION]**:
 
 | Method | Endpoint | Meaning |
 |---|---|---|
-| GET | `/users` | Filter by status/role; list pending applicants |
-| POST | `/users` | Admin-provision Staff account/invitation |
-| POST | `/users/:id/approve` | `pending` -> `active` |
-| POST | `/users/:id/reject` | `pending` -> `rejected` |
-| POST | `/users/:id/suspend` | `active` -> `suspended`; revoke all sessions |
-| POST | `/users/:id/reactivate` | `suspended` -> `active` |
-| POST | `/users/:id/reset-password` | Initiate safe reset for Staff |
+| GET | `/users` | Filter Users by status and role. The approval queue contains only verified pending applicants |
+| POST | `/users` | Invite Staff by name and email |
+| POST | `/users/:id/approve` | Verified pending → active. Email activation notice with sign-in link |
+| POST | `/users/:id/reject` | Verified pending → rejected. Email the review outcome |
+| POST | `/users/:id/reopen` | Rejected → pending on the same User record |
+| POST | `/users/:id/suspend` | Active → suspended. Revoke all sessions |
+| POST | `/users/:id/reactivate` | Suspended → active |
+| PATCH | `/users/:id/role` | Promote active verified Staff or demote another Admin |
+| POST | `/users/:id/reset-password` | Initiate email recovery for Staff |
 
-**[ASSUMPTION]** Users route is Admin-only. Status transitions should be validated explicitly and denied if invalid (e.g., approve a suspended account using the wrong action). Include pagination and server-side filters.
+These routes require an active Admin. Guard status and role transitions server-side, including the verified-email prerequisite for approval, prohibition on changing one's own role, and protection for the last active Admin. **[ASSUMPTION]** Paginate and filter the Users list on the server.
 
 ### 10.5 Query, validation and errors
 
@@ -550,7 +568,7 @@ All application routes under `/api/v1`. JSON response envelope **[ASSUMPTION]**:
 
 ## 13. Security and Data Protection
 
-1. Store password hashes with a current adaptive password hashing algorithm (e.g., Argon2id), not reversible encryption **[ASSUMPTION implementation choice]**.
+1. Hash passwords using Argon2id with the parameters in §4.1.
 2. Never return `passwordHash`, OTP hashes, raw JWTs in JSON, or private User status information to unauthorized clients.
 3. Issue tokens using **Set-Cookie** with `HttpOnly` and production `Secure`, not a custom response header accessible to JavaScript.
 4. Protect mutating cookie-authenticated requests against CSRF, and restrict CORS with credentials.
@@ -559,24 +577,27 @@ All application routes under `/api/v1`. JSON response envelope **[ASSUMPTION]**:
 7. Rotate refresh tokens and detect replay, including concurrent refresh attempts.
 8. Enforce OTP expiry, attempt limits, challenge binding, one-time use, and webhook authenticity.
 9. Public registration must not permit self-assignment of Admin role.
-10. Use unique partial indexes for optional identities; reject attempts to link identifiers already in use.
+10. Enforce global email uniqueness and a unique partial index for linked Telegram identities. Reject identity conflicts at the persistence boundary.
 11. Keep immutable inventory audit history despite soft deletions; adopt explicit backup and retention policy **[ASSUMPTION TBD]**.
-12. Store secrets (JWT signing keys, Telegram Bot token, webhook secret, database credentials) only in protected environment/secret management; never commit to GitHub.
+12. Store JWT signing keys, Telegram bot and webhook secrets, SMTP credentials and database credentials in protected configuration.
 
 ## 14. Acceptance Criteria and Test Plan
 
 ### 14.1 Authentication and registration
 
-- [ ] A new user can request registration **with only** Email/Password; status is `pending` until approved.
-- [ ] A new user can request registration **with only** Telegram QR + OTP; no email is required; status is `pending` until approved.
-- [ ] The Admin can approve, reject, suspend, reactivate accounts; all non-active statuses are denied application access.
-- [ ] Login by either method creates an authenticated session and sets exactly two relevant HttpOnly JWT cookies with correct production security flags.
-- [ ] The Telegram QR challenge cannot be reused, transferred between browsers, or completed without the Telegram bot update **and** the correct OTP.
-- [ ] Email-only users can later link Telegram; Telegram-only users can later add verified Email/Password credentials; no automatic account merges occur.
-- [ ] A linked Telegram account can reset a password via OTP; email accounts can use email reset.
-- [ ] Refresh rotates the token; replay of a used refresh token is detected and rejected.
-- [ ] Logout and suspension revoke the appropriate session(s); a suspended user's existing access cookie no longer authorizes API actions.
-- [ ] First Admin is seeded securely, with no first-registrant Admin shortcut.
+- [ ] In either language, public email signup submits name, email, password and confirmation in one form. The pending Staff User receives a verification email. Public role fields are rejected.
+- [ ] Telegram signup shows QR/deep link and countdown. After a valid browser-bound OTP, an unlinked identity sees the same four fields together. Completing the form creates one pending Staff User. A linked active identity signs in from either Telegram tab.
+- [ ] Duplicate email submissions, including concurrent ones across signup methods, never create a second User or link Telegram to the owner of the entered email.
+- [ ] The latest verification link is single-use and valid for 24 hours. Both three-per-hour verification limits apply. Only email-verified pending registrations appear in the Admin queue. Only Admin approval activates public Staff access.
+- [ ] Approval and rejection each send the matching email. Only approval mail includes the activation notice and sign-in link. Reopening a rejected application reuses the same User. An Admin can promote active verified Staff or demote another Admin, cannot change their own role, and cannot demote or suspend the last active Admin. Role and suspension changes require a password check in the current session within 10 minutes.
+- [ ] Wrong-browser, expired and replayed codes fail. The bot delivers a six-digit, single-use OTP. The fifth failed entry ends the request. The five-minute deadline, 60-second send interval and rolling five-send hourly limit also apply across restarts.
+- [ ] Active Users sign in by password or linked Telegram and receive the two named HttpOnly JWT cookies in §5. Multiple devices coexist. Ten failed password attempts per email and IP in 15 minutes are rate-limited without persistent account lockout. Non-active Users receive no inventory session through either method.
+- [ ] Profile linking and unlinking use the current session's password proof from the last 10 minutes. A disconnected identity and its outstanding login codes cannot authenticate. Email/password sign-in remains available.
+- [ ] The verified email is read-only in Profile and Admin Users. No API accepts an email change in the first release.
+- [ ] Recovery uses the latest email link once within 30 minutes and permits three sends per address per rolling hour. Active, suspended and verified-pending Users are eligible. Rejected and unverified registrations are ineligible. Public responses protect account privacy. Reset invalidates the old password and all sessions without changing status.
+- [ ] Atomic refresh rotation revokes the affected family on replay. Logout revokes the current session. Suspension immediately ends all inventory access. The first Admin seed remains idempotent.
+- [ ] A Staff invitation is stored separately from User records, works once for 72 hours, and creates active Staff after password setup. Replacement and the three-per-hour delivery limit prevent reuse and abuse.
+- [ ] Identity and access state changes write append-only sanitized AuditEvents. Temporary mail failure leaves the committed state intact and creates a retryable delivery job without duplicating the state transition.
 
 ### 14.2 Product, supplier and category management
 
@@ -596,7 +617,7 @@ All application routes under `/api/v1`. JSON response envelope **[ASSUMPTION]**:
 - [ ] Every movement includes `user` ref, actor snapshot, signed `change`, `previousQuantity`, `onHand`, `reason`, and timestamp.
 - [ ] Stock Movements table displays Product / Change / On Hand / By / Note / Reason / Date and is read-only.
 - [ ] Concurrent shipments cannot oversell, lose changes, or create a movement without the matching product change.
-- [ ] User without email (Telegram-only) appears in history without fake/missing required email content; fallback identifier is displayed.
+- [ ] An actor snapshot lacking email displays its recorded Telegram username or stable User identifier. Historical attribution remains readable.
 
 ### 14.4 Interface
 
@@ -620,14 +641,9 @@ Unit tests: status transitions, stock status, SKU uniqueness rules, allowed edit
 
 ## 16. Open Assumptions for Technical Sign-off
 
-These **are not user-confirmed requirements** and must be evaluated before implementation of the affected feature:
+Resolve the remaining assumptions for each affected task. The Phase 1 registration, recovery, OTP and session requirements are confirmed in §§3–5. The stack is recorded in §2.
 
-- **A1:** Use TypeScript, Vite, React Router, Zod, Mongoose and react-i18next.
-- **A2:** Public registrations start as Staff; Admin-only creation of products, category CRUD, and Supplier CRUD; Staff may edit assigned Product fields but not create products.
-- **A3:** Require email verification for email-based registration/linking; recovery via time-limited email token.
-- **A4:** Password hashing choice (Argon2id), QR/OTP duration and attempt thresholds, and Telegram Bot ownership/configuration. The OTP generator must run in the trusted bot handler and share a secure challenge store with Express.
-- **A5:** Cookie `SameSite`/Path and CSRF approach determined by final production domain architecture; same-origin deployment preferred.
-- **A6:** Persist JWT session revocation and refresh-token family metadata; use browser-bound Telegram challenges.
+- **A2:** Staff permissions for category and supplier mutations remain open.
 - **A7:** Use integer cents for product prices, retain global SKU uniqueness even after soft delete, canonicalize SKU.
 - **A8:** Product may only Receive from a supplier associated with that Product; no-op adjustment creates no movement.
 - **A9:** Suppliers soft-delete; historical references preserved. Category deletion with potentially large linked catalogs may require a controlled transactional batch strategy.
@@ -635,10 +651,10 @@ These **are not user-confirmed requirements** and must be evaluated before imple
 - **A11:** Exact session and error response contract, frontend pagination behavior, and mobile breakpoint design.
 - **A12:** Initial quantity 0 does not create a StockMovement; positive opening stock does.
 - **A13:** Staff cannot manage categories or suppliers, but can view/select them as authorized; permissions may be revised explicitly.
-- **A14:** Keep creation and deletion of accounts/tokens in audit logs and prevent suspension of last active Admin.
+- **A14:** Decide retention periods and later-phase audit coverage for catalog lifecycle events.
 
 ## 17. Definition of Ready / Decision Summary
 
-**Decisions confirmed across all discovery rounds:** single warehouse; Admin/Staff; Staff can edit products and adjust stock but cannot archive; Staff cannot view cost price; Product includes required unique SKU, cost price and sale price, optional description and multiple suppliers; stock status threshold 5; every change audited with explicit User reference; quick ±1 actions; optional notes including Adjustment; supplier optional on Receive; soft-delete category and products; archive with positive stock and Admin restore; public registration with Admin approval; four user states; two independent signup/login methods (email-password and Telegram QR+OTP); optional identity linking; password reset by email or linked Telegram OTP; 15-minute access JWT and 7-day rotating refresh JWT in secure HttpOnly cookies; first Admin seeded; UI bilingual with English default and Persian RTL, while catalog data stays in the language actually entered by the user; responsive Light/Dark UI; no detailed financial Dashboard calculations.
+**Decisions confirmed across all discovery rounds:** single warehouse; Admin/Staff; Staff can edit products and adjust stock but cannot archive; Staff cannot view cost price; Product includes required unique SKU, cost price and sale price, optional description and multiple suppliers; stock status threshold 5; every change audited with explicit User reference; quick ±1 actions; optional notes including Adjustment; supplier optional on Receive; soft-delete category and products; archive with positive stock and Admin restore; public Staff registration by email or Telegram with a unique email and password in both flows; email verification before Admin review; four user states; password or linked Telegram sign-in; email password recovery; 15-minute access JWT and 7-day rotating refresh JWT in secure HttpOnly cookies; first Admin seeded; UI bilingual with English default and Persian RTL, while catalog data stays in the language actually entered by the user; responsive Light/Dark UI; no detailed financial Dashboard calculations.
 
-**Next step:** Resolve assumptions that affect security or data integrity, then convert this PRD into a phased implementation backlog and technical design. No code has been changed in the linked GitHub repository by creating this document.
+The implementation backlog records dependencies and vertical slices for these decisions. [Task tracker](../TASKS.md)

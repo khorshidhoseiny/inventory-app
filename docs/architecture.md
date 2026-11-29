@@ -48,7 +48,7 @@ There are no package manifests, lockfiles, application source files, tests, envi
 
 **Decision** MongoDB stores application data. Quantity changes and their immutable `StockMovement` records must commit atomically through a server-side inventory domain service. Local and hosted MongoDB environments therefore need replica-set transaction support.
 
-**Proposal** Production should expose the client and `/api/v1` through the same origin. This supports the approved HttpOnly cookie session design and reduces cross-origin cookie and CSRF complexity. The final deployment topology and cookie policy remain open until the authentication architecture task.
+**Decision** Production serves the client and `/api/v1` from one origin. The Phase 1 interview confirmed the cookie policy below. [Deployment decision](adr/0001-same-origin-production-deployment.md)
 
 ### Authorization baseline
 
@@ -180,24 +180,61 @@ These commands describe the intended workspace interface. T-002 and T-003 will c
 - Use transactions and conditional writes for stock operations so concurrent shipments cannot oversell inventory.
 - Treat stock movements as append-only audit data.
 
+## Phase 1 identity decisions
+
+Confirmed in the interview on 2026-11-29. Public registration is open through both the Email and Telegram tabs. In either flow, an applicant must set a password, verify their unique email address and receive explicit Admin approval to gain inventory access. This replaces the email-free Telegram signup described in PRD v2.0.
+
+### Registration and User management
+
+- Public signup creates a pending Staff User. Reject a public signup payload that supplies a role. Provision the initial Admin through the idempotent server-side seed.
+- Registration reserves the email address for one User across all four statuses. For both signup methods, the Admin approval queue lists only pending applicants who have verified their email. Following a valid verification link records email ownership and shows the applicant a localized message that their request is awaiting Admin approval. The applicant stays pending until an Admin approves the request. Only then does the User gain Staff access.
+- An email-unverified pending registration expires after seven days. A repeated signup during that period can request another verification email within the existing rate limits but cannot replace the stored registration data. Cleanup releases its email and provisional Telegram identity. A verified pending application awaiting Admin review has no automatic expiry.
+- After the Admin's decision is saved, email the result to the applicant's verified address. An approval email confirms activation and links to the sign-in page. A rejection email tells the applicant that their request for inventory access was declined.
+- After activation, a User can sign in with email and password. From their authenticated profile, they can optionally link Telegram by completing the bot challenge. Subsequent Telegram logins resolve the verified Telegram ID to that same active User.
+- The verified email is immutable in the first release and appears read-only in User and Admin views. Neither role has an email-edit operation.
+- Before starting the linking challenge or disconnecting Telegram, the server checks when it last verified the User's password in the current session. If that was within the past 10 minutes, the User can proceed. Otherwise the profile prompts for the current password first. A Telegram login or a session refresh does not establish password verification.
+- In the first release, a User can disconnect Telegram from their profile even if they have lost access to the bot. Disconnection immediately disables future logins through that Telegram identity, including redemption of outstanding login codes. The User can still sign in with email and password, and existing authenticated inventory sessions stay open.
+- An Admin can manage Users from the Users page. Suspension immediately blocks inventory access and revokes all sessions. A verification link cannot override rejection or suspension. A rejected User retains their identity and only an Admin can reopen the same record as pending.
+- An Admin can promote an active, email-verified Staff User or demote another Admin. An Admin cannot change their own role. Protect the last active Admin from suspension or demotion. Role and suspension changes require password verification in the Admin's current session within the last 10 minutes.
+- A Staff Invitation is separate from User records, single-use for 72 hours and replaced on resend, with at most three sends per address per hour. Redemption proves email ownership, collects the password and creates active Staff.
+- Accept passwords of 12–128 characters, including Unicode and spaces, without character-class requirements. Use the `argon2` package with Argon2id, 64 MiB of memory, three iterations, parallelism one, a 16-byte random salt and a 32-byte digest.
+
+### Authentication screens
+
+- Both `/login` and `/register` use a centered form with Email and Telegram tabs. Email sign-in asks for email and password and links to password recovery. Email registration asks for name, email, password and password confirmation. The password hint must describe the project's 12–128 character policy.
+- The Telegram tab presents a QR code, an **Open Telegram** button for the same request, instructions to press **Start** in the bot, a five-minute challenge countdown and a **Start over** action. Restarting creates a fresh request. The interview specifies entering the bot's OTP in the initiating browser. An identity already linked to an active User can sign in from either Telegram tab.
+- On the Telegram registration tab, a valid OTP for an unlinked Telegram identity opens one form in the same browser with four required fields: **Name**, **Email**, **Password**, and **Confirm password**. Prefill the editable Name from the Telegram profile when available. A successful submission sends the verification link. Entering an existing email cannot link Telegram to that User or create a duplicate. After email verification and Admin approval, the User can sign in with either method.
+- The **Forgot password?** link opens `/forgot-password`. The form takes an email address and offers **Send reset link** and **Back to sign in**. Send a single-use reset link to eligible active, suspended or verified-pending Users. Rejected and unverified registrations receive no email, while every request receives the same public response. The link expires after 30 minutes. Sending a new reset link invalidates the previous one. Limit reset emails to three per address in any rolling hour.
+
+### Email and Telegram delivery
+
+- Send verification links through Brevo SMTP using Nodemailer with environment-supplied configuration and a mocked transport in tests. Generate a random 32-byte token, store its hash, and accept it once within 24 hours. Resending invalidates the previous link. Limit verification sends to three per hour per email and three per hour per IP.
+- Persist retryable email-delivery jobs. SMTP failure does not roll back registration, verification, review or recovery state. Admin-triggered delivery exposes pending or failed status and supports a safe retry.
+- Use a dedicated production Telegram bot and separate credentials or a mock for development and tests. The Express webhook at `/api/v1/auth/telegram/webhook` validates Telegram's secret header and associates the sender's `from.id` with the original browser challenge. The QR code or deep link carries only a random, single-use challenge token.
+- The trusted bot handler generates the OTP, stores its hash in MongoDB and sends the code through the Telegram Bot API. The User enters it in the initiating browser. The API verifies the binding, purpose, expiry, attempts and code before completing the requested operation. Only an active User can receive an inventory session.
+- The single-use Telegram OTP has six digits and expires at the deadline shown by the original five-minute QR countdown. The fifth incorrect entry closes the challenge immediately. After expiry or five incorrect entries, the User can choose **Start over** to request a new code.
+- Across requests for the same Telegram ID, allow at least 60 seconds between code sends and at most five sends in any rolling 60-minute window. Count the first code, resends and codes sent after **Start over** against the same limit.
+
+### Browser sessions
+
+- Use production cookies `__Secure-inventory_access` and `__Secure-inventory_refresh`; use `inventory_access` and `inventory_refresh` for local HTTP. Both are host-only and HttpOnly. Production adds Secure. The access JWT lasts 15 minutes with `SameSite=Lax` and `Path=/api/v1`. The refresh JWT lasts seven days with `SameSite=Strict` and `Path=/api/v1/auth`.
+- Validate the origin of state-changing browser requests and use a session-bound CSRF token obtained from `GET /auth/csrf`, kept in client memory and sent in `X-CSRF-Token`. Telegram authenticates its server-to-server webhook with its secret header.
+- Each login creates a separate refresh-token family. Store hashed refresh identifiers, rotate them atomically, and revoke the affected family on reuse. Coordinate refreshes across browser tabs sharing a session. Password reset and suspension revoke every family for that User.
+- Limit password login to 10 failed attempts per normalized email and IP in a rolling 15-minute window, without persistent User lockout.
+
 ## Open technical assumptions
 
 The following choices remain unresolved and must be decided before their dependent tasks begin.
 
-1. Whether public email registrations require verified email ownership before Admin approval or before the first password login.
-2. The password hashing library and parameters, with Argon2id as the current recommendation.
-3. Telegram bot ownership, hosting boundary, webhook configuration, OTP lifetime, attempt limits, and resend throttling.
-4. Exact cookie names, `SameSite` and `Path` values, CSRF mechanism, refresh-token family storage, and session replay response.
-5. Whether every public applicant receives the Staff role automatically.
-6. Category and supplier mutation permissions for Staff.
-7. Integer-cent API serialization, SKU canonicalization, and whether SKU uniqueness remains global after archive or soft deletion.
-8. Idempotency-key format, storage duration, and replay behavior for stock mutations.
-9. Supplier eligibility rules during Receive, including whether the supplier must already be associated with the product.
-10. Behavior for a zero-delta Adjustment and zero opening quantity.
-11. Audit coverage for non-stock actions, including archive, category deletion, and account-state changes.
-12. Backup, audit-retention, and historical personal-data retention periods.
-13. Pagination defaults, error response details, mobile breakpoints, and persisted language and theme preferences.
-14. Transaction strategy for category cascade soft deletion when a category contains a large product set.
+1. Category and supplier mutation permissions for Staff.
+2. Integer-cent API serialization, SKU canonicalization, and whether SKU uniqueness remains global after archive or soft deletion.
+3. Idempotency-key format, storage duration, and replay behavior for stock mutations.
+4. Supplier eligibility rules during Receive, including whether the supplier must already be associated with the product.
+5. Behavior for a zero-delta Adjustment and zero opening quantity.
+6. Later-phase audit coverage for archive, category deletion and supplier lifecycle actions.
+7. Backup, audit-retention, and historical personal-data retention periods.
+8. Pagination defaults, error response details, mobile breakpoints, and persisted language and theme preferences.
+9. Transaction strategy for category cascade soft deletion when a category contains a large product set.
 
 ## Consequences and task boundary
 
