@@ -1,61 +1,28 @@
-# Inventory App
+# Inventory app
 
-Full-stack inventory management application. This foundation uses an npm
-workspace with a React/Vite client and an Express/Mongoose API, both written in
-TypeScript.
+The root npm workspace contains a React/Vite client in `client/`, an Express API in `server/`, and shared API contracts in `shared/` (imported as `@inventory/shared`). The API connects to MongoDB through Mongoose.
 
-## Prerequisites
+## Local development
 
-- Node.js 24.x
-- npm 11.x
-- Docker with Docker Compose
+Install Node.js 24, npm 11, and Docker with Compose. From the repository root, run:
 
-## Local setup
-
-1. Install dependencies from the repository root:
-
-   ```bash
-   npm ci
-   ```
-
-2. Create the server's local environment file:
-
-   ```bash
-   cp server/.env.example server/.env
-   ```
-
-3. Start the local single-node MongoDB replica set:
-
-   ```bash
-   npm run mongo:up
-   ```
-
-4. Start the client and server together:
-
-   ```bash
-   npm run dev
-   ```
-
-The client is available at `http://127.0.0.1:5173`. Vite proxies relative
-`/api/v1` requests to the API at `http://127.0.0.1:3000`; the health endpoint is
-`GET /api/v1/health`.
-
-## Environment
-
-Server settings are documented in `server/.env.example`. Local `.env` files are
-ignored by Git. Keep credentials and deployment-specific connection strings out
-of committed files. The default development URI connects to the `inventory_app`
-database, while database verification uses the isolated `inventory_app_test`
-database.
-
-## Verification commands
-
-```bash
-npm run typecheck
-npm test
-npm run build
-npm run test:db
+```sh
+npm ci
+cp -n server/.env.example server/.env
+docker compose up -d --wait
+npm run dev
 ```
 
-`npm run test:db` expects the local MongoDB replica set to be running. Stop the
-development database with `npm run mongo:down` when it is no longer needed.
+Open http://localhost:5173. The page checks `/api/v1/health` through the Vite proxy and displays the API connection status. The API defaults to port 3000. Its settings are in `server/.env`. MongoDB listens on loopback port 27017. Compose initializes the single-node replica set and retains its data in a named volume.
+
+## Verification
+
+With MongoDB running, use `npm test` for configuration, database connection, and HTTP health checks. Tests use the local `inventory_app_test` database. Run `npm run typecheck` and `npm run build` for both workspaces.
+
+Stop the development processes with Ctrl+C. Run `docker compose down` to stop the database while retaining its data.
+
+## Application shell and quality checks
+
+The overview shows the live API connection. Switch between English and Persian or light and dark themes from the header. Preferences are saved in the current browser. The stock route requires an active account; session restoration belongs to the authentication milestone.
+
+Run `npm run lint` to check both workspaces, `npm run format` to format source files, and `npm test` for the client and server tests. With the local database running and the server environment file configured, install a browser with `npx playwright install chromium`, then run `npm run verify` for the same checks as CI. Set `CHROMIUM_PATH` to use an existing Chromium executable.

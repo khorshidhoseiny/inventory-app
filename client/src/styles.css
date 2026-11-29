@@ -1,52 +1,32 @@
+@import "tailwindcss";
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-accent: var(--accent);
+}
 :root {
-  color: #17211b;
-  background: #f2f5f0;
-  font-family: system-ui, sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+	--background: #f5f6f2;
+	--foreground: #18312d;
+	--accent: #dce9df;
+	color-scheme: light;
 }
-
-* {
-  box-sizing: border-box;
+:root.dark {
+	--background: #182322;
+	--foreground: #eff7ef;
+	--accent: #304a44;
+	color-scheme: dark;
 }
-
 body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+	background: var(--background);
+	color: var(--foreground);
+	font-family: system-ui, sans-serif;
 }
-
-.foundation {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  padding: 2rem;
+nav a {
+	display: block;
+	padding: 0.65rem 1rem;
+	border-radius: 0.4rem;
 }
-
-.foundation__panel {
-  width: min(100%, 36rem);
-  padding: 2rem;
-  border: 1px solid #ccd5ce;
-  border-radius: 1rem;
-  background: #ffffff;
-  box-shadow: 0 1rem 3rem rgb(23 33 27 / 8%);
-}
-
-.foundation__eyebrow {
-  margin: 0 0 0.5rem;
-  color: #33704a;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(2rem, 6vw, 3.5rem);
-  line-height: 1;
-}
-
-.foundation__status {
-  margin: 1.5rem 0 0;
-  font-weight: 700;
+nav a[aria-current="page"] {
+	background: var(--accent);
+	font-weight: 650;
 }
