@@ -125,6 +125,8 @@ Reset links are single-use and expire after 30 minutes. Sending a fresh link inv
 
 Persist an email-delivery job for verification, invitation, review outcome and password recovery messages. A database state change is not rolled back when Brevo is temporarily unavailable. Retry failed jobs with bounded backoff, expose pending or failed delivery to the initiating Admin where applicable, and allow a safe manual retry. A resend still follows the relevant replacement and rate-limit rules.
 
+For verification, the email link opens `/verify-email?token=...` and the client redeems it through the API. Resend uses one generic public response regardless of identity state. Store the registration language (`en` or `fa`) as the User's preferred language for identity email. Attempt delivery immediately and make at most five retries after approximately 1, 5, 15, 60 and 180 minutes before marking the durable job failed. Create the first Admin only through the explicit idempotent workspace seed command; never seed during normal API startup.
+
 ### 4.5 OTP and Telegram integration controls [CONFIRMED]
 
 - Use a dedicated production bot and separate credentials or a mocked bot in development and tests. The Express HTTPS webhook validates Telegram's secret header before trusting the update.

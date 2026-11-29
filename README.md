@@ -26,3 +26,15 @@ Stop the development processes with Ctrl+C. Run `docker compose down` to stop th
 The overview shows the live API connection. Switch between English and Persian or light and dark themes from the header. Preferences are saved in the current browser. The stock route requires an active account; session restoration belongs to the authentication milestone.
 
 Run `npm run lint` to check both workspaces, `npm run format` to format source files, and `npm test` for the client and server tests. With the local database running and the server environment file configured, install a browser with `npx playwright install chromium`, then run `npm run verify` for the same checks as CI. Set `CHROMIUM_PATH` to use an existing Chromium executable.
+
+## Registration email and initial Admin
+
+Development defaults to the in-memory email transport. To send real verification email, set `EMAIL_TRANSPORT=smtp` and provide the Brevo SMTP host, port, user, password and verified `MAIL_FROM` address documented in `server/.env.example`. Production configuration rejects the memory transport. Verification links use `APP_BASE_URL` and expire after 24 hours.
+
+The API never creates an Admin during startup. With an empty User collection, set `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the protected server environment and run:
+
+```sh
+npm run seed:admin --workspace server
+```
+
+The seed is idempotent once an Admin exists and refuses to bootstrap over existing non-Admin Users.

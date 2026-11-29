@@ -32,6 +32,18 @@ _Avoid_: Account email
 An **Email Identity** whose owner proved control through the verification link.
 _Avoid_: Confirmed account
 
+**Preferred Language**:
+The English or Persian language selected when a **User** registers and used for identity-related email until the **User** changes it.
+_Avoid_: Registration locale
+
+**Email Delivery Job**:
+A durable instruction to deliver an identity-related email. Its lifecycle is independent of the state change that created it, so temporary delivery failure does not undo registration or verification.
+_Avoid_: Email queue item
+
+**Initial Admin Seed**:
+The explicit, idempotent operation that creates the first **Admin** from protected input before normal administration begins. It never runs implicitly during API startup.
+_Avoid_: Default admin
+
 **Suspended User**:
 A **User** whose access an **Admin** has disabled. A **Suspended User** retains their identity and has no inventory access.
 _Avoid_: Disabled account

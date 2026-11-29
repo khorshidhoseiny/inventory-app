@@ -8,7 +8,23 @@ import { connectDatabase } from "../src/db/connect.js";
 
 test("invalid configuration gives a safe error", () => {
 	assert.throws(
-		() => readConfig({ PORT: "0", MONGODB_URI: "invalid" }),
+		() => readConfig({ PORT: "0", MONGODB_URI: "invalid", RATE_LIMIT_SECRET: "a".repeat(32) }),
+		/^Error: Invalid server configuration\.$/,
+	);
+});
+
+test("production requires SMTP while local blank SMTP values are accepted", () => {
+	const common = {
+		MONGODB_URI: "mongodb://127.0.0.1:27017/inventory_app_test",
+		RATE_LIMIT_SECRET: "a".repeat(32),
+		SMTP_HOST: "",
+		SMTP_USER: "",
+		SMTP_PASSWORD: "",
+		MAIL_FROM: "",
+	};
+	assert.equal(readConfig({ ...common, NODE_ENV: "test" }).EMAIL_TRANSPORT, "memory");
+	assert.throws(
+		() => readConfig({ ...common, NODE_ENV: "production", EMAIL_TRANSPORT: "memory" }),
 		/^Error: Invalid server configuration\.$/,
 	);
 });

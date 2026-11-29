@@ -6,7 +6,8 @@ export default defineConfig({
 		launchOptions: { executablePath: process.env.CHROMIUM_PATH },
 	},
 	webServer: {
-		command: "npm run dev",
+		command:
+			"NODE_ENV=test EMAIL_TRANSPORT=memory RATE_LIMIT_SECRET=playwright-registration-secret-32-chars npm run dev",
 		url: "http://localhost:5173",
 		reuseExistingServer: !process.env.CI,
 	},

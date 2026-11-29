@@ -30,3 +30,15 @@ nav a[aria-current="page"] {
 	background: var(--accent);
 	font-weight: 650;
 }
+.auth-page {
+	min-height: calc(100vh - 74px);
+	display: grid;
+	place-items: center;
+	padding: 2rem 1rem;
+}
+.auth-page a {
+	color: inherit;
+	font-weight: 650;
+	text-decoration: underline;
+	text-underline-offset: 0.2rem;
+}
