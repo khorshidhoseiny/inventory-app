@@ -13,7 +13,7 @@ export function OverviewPage() {
 	return (
 		<>
 			<h1>{t("overview")}</h1>
-			<section className="mt-6 rounded-xl border p-5">
+			<section className="mt-6 rounded-xl border bg-card p-5 text-card-foreground shadow-card">
 				<h2>{t("health")}</h2>
 				<p role="status" className="my-2 font-medium">
 					{t(query.isPending ? "wait" : query.isError ? "failure" : "ok")}

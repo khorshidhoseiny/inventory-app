@@ -37,12 +37,12 @@ export function RegistrationField({
 				{...registration}
 			/>
 			{hint && (
-				<p id={`${id}-hint`} className="mt-1 text-xs text-neutral-500">
+				<p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">
 					{hint}
 				</p>
 			)}
 			{errorKey && (
-				<p id={`${id}-error`} className="mt-1 text-sm text-red-600">
+				<p id={`${id}-error`} className="mt-1 text-sm text-destructive">
 					{t(`validation.${errorKey}`)}
 				</p>
 			)}

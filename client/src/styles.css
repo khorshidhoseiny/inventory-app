@@ -1,44 +1,116 @@
 @import "tailwindcss";
+@import "./assets/fonts/vazir/faces.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+	--color-*: initial;
+	--radius-*: initial;
+	--radius-sm: 0.25rem;
+	--radius-md: 0.375rem;
+	--radius-lg: 0.5rem;
+	--radius-xl: 0.625rem;
+	--font-weight-*: initial;
+	--font-weight-thin: 100;
+	--font-weight-light: 300;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-bold: 700;
+}
+
 @theme inline {
+	--font-sans: var(--ui-font);
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-hover: var(--primary-hover);
 	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-destructive: var(--destructive);
+	--shadow-card: var(--card-shadow);
 }
+
 :root {
-	--background: #f5f6f2;
-	--foreground: #18312d;
-	--accent: #dce9df;
 	color-scheme: light;
+	--brunswick: #0c4137;
+	--emerald: #06d6a0;
+	--polar: #e6fbf6;
+	--forest: #06241a;
+	--malachite: #0f6b4a;
+	--mint: #8fe0c0;
+	--ui-font: system-ui, sans-serif;
+	--background: #f3faf7;
+	--foreground: var(--forest);
+	--card: #fff;
+	--muted: #e9f2ed;
+	--muted-foreground: #486457;
+	--primary: var(--malachite);
+	--primary-foreground: #fff;
+	--primary-hover: var(--brunswick);
+	--accent: var(--polar);
+	--accent-foreground: var(--brunswick);
+	--border: #cbded4;
+	--input: #718a7e;
+	--ring: var(--malachite);
+	--destructive: #a52e37;
+	--card-shadow: 0 4px 18px rgb(12 65 55 / 7%);
 }
+
 :root.dark {
-	--background: #182322;
-	--foreground: #eff7ef;
-	--accent: #304a44;
 	color-scheme: dark;
+	--background: #091d17;
+	--foreground: var(--polar);
+	--card: #112c23;
+	--muted: #19392f;
+	--muted-foreground: #aac7b9;
+	--primary: var(--emerald);
+	--primary-foreground: var(--forest);
+	--primary-hover: var(--mint);
+	--accent: var(--brunswick);
+	--accent-foreground: var(--polar);
+	--border: #345448;
+	--input: #709485;
+	--ring: var(--mint);
+	--destructive: #ffabae;
+	--card-shadow: 0 4px 18px rgb(0 0 0 / 18%);
 }
-body {
-	background: var(--background);
-	color: var(--foreground);
-	font-family: system-ui, sans-serif;
+
+:root:lang(fa) {
+	--ui-font: "Vazir", system-ui, sans-serif;
 }
-nav a {
-	display: block;
-	padding: 0.65rem 1rem;
-	border-radius: 0.4rem;
+
+@layer base {
+	* {
+		@apply border-border;
+	}
+	body {
+		@apply bg-background font-sans font-normal text-foreground;
+	}
+	a:focus-visible, button:focus-visible, input:focus-visible {
+		@apply outline-2 outline-offset-2 outline-ring;
+	}
 }
-nav a[aria-current="page"] {
-	background: var(--accent);
-	font-weight: 650;
-}
-.auth-page {
-	min-height: calc(100vh - 74px);
-	display: grid;
-	place-items: center;
-	padding: 2rem 1rem;
-}
-.auth-page a {
-	color: inherit;
-	font-weight: 650;
-	text-decoration: underline;
-	text-underline-offset: 0.2rem;
+
+@layer components {
+	nav a {
+		@apply block rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground;
+	}
+	nav a[aria-current="page"] {
+		@apply bg-accent font-bold text-accent-foreground;
+	}
+	.auth-page {
+		@apply grid place-items-center px-4 py-8;
+		min-height: calc(100vh - 74px);
+	}
+	.auth-page a {
+		@apply rounded-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover;
+	}
 }

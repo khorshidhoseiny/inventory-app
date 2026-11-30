@@ -91,7 +91,7 @@ The following versions are the proposed installation baseline. They were checked
 | TanStack Query | `^5.108.4` | Supports React 19 |
 | TanStack Table | `^9.3.1` | Supports React 19 and Node 24 |
 | React Hook Form | `^7.92.0` | Supports React 19 |
-| Tailwind CSS | `^4.3.5` | Client styling foundation |
+| Tailwind CSS | `^4.3.5` | [Client design system](design-system.md) |
 | shadcn CLI | `4.23.1` | Generates owned component source during client setup |
 | react-i18next | `^18.0.3` | Supports React 19 and TypeScript 7 |
 | i18next | `^27.2.10` | Required peer for react-i18next 18 |

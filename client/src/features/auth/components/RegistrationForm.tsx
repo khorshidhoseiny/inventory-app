@@ -55,11 +55,11 @@ export function RegistrationForm({
 				autoComplete="new-password"
 			/>
 			{errorCode && (
-				<p role="alert" className="mb-4 text-sm text-red-600">
+				<p role="alert" className="mb-4 text-sm text-destructive">
 					{t(`api.${errorCode}`, { defaultValue: t("api.INTERNAL_ERROR") })}
 				</p>
 			)}
-			<Button className="w-full" type="submit" disabled={isPending}>
+			<Button variant="primary" className="w-full" type="submit" disabled={isPending}>
 				{t(isPending ? "register.submitting" : "register.submit")}
 			</Button>
 		</form>

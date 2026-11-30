@@ -13,7 +13,7 @@ export function ApplicationShell() {
 				</NavLink>
 				<NavLink to="/stock">{t("stock")}</NavLink>
 			</nav>
-			<main className="min-h-80 flex-1 p-6 md:p-10 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-semibold">
+			<main className="min-h-80 flex-1 p-6 md:p-10 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-bold">
 				<Outlet />
 			</main>
 		</div>

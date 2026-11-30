@@ -14,7 +14,7 @@ export function Header() {
 		document.title = t("app");
 	}, [t]);
 	return (
-		<header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+		<header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-5 py-4">
 			<strong className="text-xl">{t("app")}</strong>
 			<div className="flex gap-2">
 				<Button

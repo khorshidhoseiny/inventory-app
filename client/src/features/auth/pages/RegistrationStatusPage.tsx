@@ -23,6 +23,7 @@ export function RegistrationStatusPage() {
 					</p>
 				)}
 				<Button
+					variant="primary"
 					onClick={() => mutation.mutate(email)}
 					disabled={!email || mutation.isPending}
 				>
