@@ -110,12 +110,20 @@ The following structure guides T-002 onward. Entries marked for later tasks are 
 inventory-app/
 ├── client/
 │   ├── src/
-│   │   ├── app/             # providers, router, and application shell
+│   │   ├── main.tsx         # mount the application
+│   │   ├── App.tsx          # global providers, header and routes
+│   │   ├── app/             # Header, AppRoutes and ApplicationShell
 │   │   ├── components/      # shared components and shadcn/ui source
 │   │   ├── features/        # domain UI grouped by feature
+│   │   │   ├── auth/
+│   │   │   │   ├── api.ts       # typed auth requests
+│   │   │   │   ├── hooks/       # React Hook Form and TanStack Query hooks
+│   │   │   │   ├── components/  # reusable forms and auth UI
+│   │   │   │   └── pages/       # route-level composition and navigation
+│   │   │   └── overview/
 │   │   ├── i18n/            # English and Persian resources
 │   │   ├── lib/             # API client and framework integrations
-│   │   └── styles/          # Tailwind entry and global styles
+│   │   └── styles.css       # Tailwind entry and global styles
 │   └── package.json
 ├── server/
 │   ├── src/
@@ -138,6 +146,8 @@ inventory-app/
 ```
 
 Feature modules should keep HTTP adapters, validation, domain services, and persistence code close to their domain. Inventory mutation logic belongs in one server-side service so product routes cannot create unaudited quantity changes.
+
+Each client feature owns its endpoint functions in `api.ts` and calls them through TanStack Query. Put React Hook Form setup and validation in feature hooks. Keep each form in a reusable feature component that accepts a submit callback, pending state and submission error. Route pages compose those components and handle navigation. Shared UI primitives live in `components/ui` and generic HTTP helpers in `lib`.
 
 ## Local development plan
 

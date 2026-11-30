@@ -1,4 +1,4 @@
-import "../i18n";
+import "@/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -33,7 +33,9 @@ test("shows matching and password policy feedback", async () => {
 	await user.type(screen.getByLabelText("Password"), "short");
 	await user.type(screen.getByLabelText("Confirm password"), "different");
 	await user.click(screen.getByRole("button", { name: "Create account" }));
-	expect(await screen.findByText("Password must contain 12–128 characters.")).toBeVisible();
+	expect(
+		await screen.findByText("Password must contain 12–128 characters."),
+	).toBeVisible();
 	expect(screen.getByText("Passwords do not match.")).toBeVisible();
 });
 
@@ -49,9 +51,14 @@ test("submits all four fields and opens check-email status", async () => {
 	await user.type(screen.getByLabelText("Name"), "Test User");
 	await user.type(screen.getByLabelText("Email"), "user@example.com");
 	await user.type(screen.getByLabelText("Password"), "a secure password");
-	await user.type(screen.getByLabelText("Confirm password"), "a secure password");
+	await user.type(
+		screen.getByLabelText("Confirm password"),
+		"a secure password",
+	);
 	await user.click(screen.getByRole("button", { name: "Create account" }));
-	expect(await screen.findByRole("heading", { name: "status-page" })).toBeVisible();
+	expect(
+		await screen.findByRole("heading", { name: "status-page" }),
+	).toBeVisible();
 	const request = fetchMock.mock.calls[0];
 	expect(request).toBeDefined();
 	if (!request) throw new Error("Registration request was not sent");
