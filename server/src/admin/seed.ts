@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { AuditEvent } from "../models/audit-event.js";
 import { User } from "../models/user.js";
-import { hashPassword, passwordPolicy } from "../security/password.js";
+import { passwordPolicy } from "@inventory/shared";
+import { hashPassword } from "../security/password.js";
 
 export const initialAdminSchema = z
 	.object({

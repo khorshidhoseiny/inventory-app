@@ -11,6 +11,6 @@ The client uses Tailwind CSS v4. Edit the theme in `client/src/styles.css`. The 
 | Dividers, field edges, keyboard focus | `border-border`, `border-input`, `outline-ring` |
 | Validation | `text-destructive`, `border-destructive` |
 
-Use the shared Button, Card, Input and Label components for controls and surfaces. Add new color roles to both theme definitions before using them in features. Keep palette literals in the theme. Use 6 px corners for controls (`rounded-md`), 8 px for control groups (`rounded-lg`) and 10 px for panels (`rounded-xl`).
+Use the shared Button, Card, Input and Label components for controls and surfaces. Add new color roles to both theme definitions before using them in features. Keep palette literals in the theme. Use 10 px corners for controls (`rounded-md`), 14 px for control groups (`rounded-lg`) and 18 px for panels (`rounded-xl`).
 
 The document language selects the base font. English uses the system sans stack. Persian uses the five local Vazir v16.1.0 WOFF2 faces. Body text and fields use regular (400), labels and buttons use medium (500), and headings use bold (700). Reserve light (300) and thin (100) for large display text where legibility permits. Form controls inherit the document font, including LTR email fields on Persian pages. Use logical start/end spacing for directional layouts.

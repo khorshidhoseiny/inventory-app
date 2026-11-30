@@ -7,7 +7,8 @@ import { EmailDeliveryJob } from "../models/email-delivery-job.js";
 import { EmailVerificationToken } from "../models/email-verification-token.js";
 import { User } from "../models/user.js";
 import { VerificationRateLimit } from "../models/verification-rate-limit.js";
-import { hashPassword, passwordPolicy } from "../security/password.js";
+import { passwordPolicy } from "@inventory/shared";
+import { hashPassword } from "../security/password.js";
 import { hashRateLimitValue, hashToken } from "../security/token.js";
 
 const emailSchema = z.string().trim().toLowerCase().email().max(254);

@@ -1,6 +1,7 @@
 import { useId, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import type { UseFormRegisterReturn } from "react-hook-form";
+import { LockKeyhole } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -12,6 +13,7 @@ type RegistrationFieldProps = Pick<
 	registration: UseFormRegisterReturn;
 	errorKey?: string;
 	hint?: string;
+	describedBy?: string;
 };
 
 export function RegistrationField({
@@ -19,16 +21,30 @@ export function RegistrationField({
 	registration,
 	errorKey,
 	hint,
+	describedBy,
 	...input
 }: RegistrationFieldProps) {
 	const id = useId();
 	const { t } = useTranslation();
-	const description = [hint && `${id}-hint`, errorKey && `${id}-error`]
+	const description = [
+		describedBy,
+		hint && `${id}-hint`,
+		errorKey && `${id}-error`,
+	]
 		.filter(Boolean)
 		.join(" ");
 	return (
 		<div className="mb-4">
-			<Label htmlFor={id}>{label}</Label>
+			<Label htmlFor={id} className="flex items-center gap-1.5">
+				{input.type === "password" && (
+					<LockKeyhole
+						aria-hidden="true"
+						className="size-3.5 text-muted-foreground"
+						strokeWidth={1.6}
+					/>
+				)}
+				{label}
+			</Label>
 			<Input
 				id={id}
 				aria-invalid={Boolean(errorKey)}
