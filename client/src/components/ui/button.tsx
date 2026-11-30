@@ -4,7 +4,7 @@ import { cn } from "../../lib/utils";
 const variants = {
 	outline: "border-input bg-card text-card-foreground enabled:hover:bg-accent enabled:hover:text-accent-foreground",
 	primary: "border-primary bg-primary text-primary-foreground enabled:hover:border-primary-hover enabled:hover:bg-primary-hover",
-	tab: "border-transparent text-muted-foreground aria-pressed:border-border aria-pressed:bg-card aria-pressed:text-card-foreground",
+	tab: "border-transparent text-muted-foreground aria-pressed:bg-highlight aria-pressed:text-highlight-foreground",
 };
 
 export function Button({

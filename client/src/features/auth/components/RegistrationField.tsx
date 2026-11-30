@@ -1,4 +1,4 @@
-import { useId, type ComponentProps } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { LockKeyhole } from "lucide-react";
@@ -12,8 +12,7 @@ type RegistrationFieldProps = Pick<
 	label: string;
 	registration: UseFormRegisterReturn;
 	errorKey?: string;
-	hint?: string;
-	describedBy?: string;
+	hint?: ReactNode;
 };
 
 export function RegistrationField({
@@ -21,16 +20,11 @@ export function RegistrationField({
 	registration,
 	errorKey,
 	hint,
-	describedBy,
 	...input
 }: RegistrationFieldProps) {
 	const id = useId();
 	const { t } = useTranslation();
-	const description = [
-		describedBy,
-		hint && `${id}-hint`,
-		errorKey && `${id}-error`,
-	]
+	const description = [hint && `${id}-hint`, errorKey && `${id}-error`]
 		.filter(Boolean)
 		.join(" ");
 	return (
@@ -53,9 +47,12 @@ export function RegistrationField({
 				{...registration}
 			/>
 			{hint && (
-				<p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">
+				<div
+					id={`${id}-hint`}
+					className="mt-2 text-xs text-muted-foreground empty:hidden"
+				>
 					{hint}
-				</p>
+				</div>
 			)}
 			{errorKey && (
 				<p id={`${id}-error`} className="mt-1 text-sm text-destructive">

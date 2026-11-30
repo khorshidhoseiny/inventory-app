@@ -6,10 +6,13 @@ The client uses Tailwind CSS v4. Edit the theme in `client/src/styles.css`. The 
 | --- | --- |
 | Page and panels | `bg-background text-foreground`, `bg-card text-card-foreground shadow-card` |
 | Supporting text and grouped controls | `text-muted-foreground`, `bg-muted` |
+| Selected authentication method and completed password check | `bg-highlight text-highlight-foreground` |
 | Main action | `bg-primary text-primary-foreground`, `hover:bg-primary-hover` |
 | Navigation selection and hover | `bg-accent text-accent-foreground` |
 | Dividers, field edges, keyboard focus | `border-border`, `border-input`, `outline-ring` |
 | Validation | `text-destructive`, `border-destructive` |
+
+Use white and black page backgrounds with neutral surfaces, text and focus indicators. Reserve green for the selected authentication method and completed password checks.
 
 Use the shared Button, Card, Input and Label components for controls and surfaces. Add new color roles to both theme definitions before using them in features. Keep palette literals in the theme. Use 10 px corners for controls (`rounded-md`), 14 px for control groups (`rounded-lg`) and 18 px for panels (`rounded-xl`).
 

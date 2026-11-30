@@ -29,6 +29,8 @@
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
 	--color-primary-hover: var(--primary-hover);
+	--color-highlight: var(--highlight);
+	--color-highlight-foreground: var(--highlight-foreground);
 	--color-accent: var(--accent);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-border: var(--border);
@@ -40,45 +42,41 @@
 
 :root {
 	color-scheme: light;
-	--brunswick: #0c4137;
-	--emerald: #06d6a0;
-	--polar: #e6fbf6;
-	--forest: #06241a;
-	--malachite: #0f6b4a;
-	--mint: #8fe0c0;
 	--ui-font: system-ui, sans-serif;
-	--background: #f3faf7;
-	--foreground: var(--forest);
+	--background: #fff;
+	--foreground: #181818;
 	--card: #fff;
-	--muted: #e9f2ed;
-	--muted-foreground: #486457;
-	--primary: var(--malachite);
+	--muted: #f4f4f4;
+	--muted-foreground: #606060;
+	--primary: #1a1a1a;
 	--primary-foreground: #fff;
-	--primary-hover: var(--brunswick);
-	--accent: var(--polar);
-	--accent-foreground: var(--brunswick);
-	--border: #cbded4;
-	--input: #718a7e;
-	--ring: var(--malachite);
+	--primary-hover: #333;
+	--highlight: #0f6b4a;
+	--highlight-foreground: #fff;
+	--accent: var(--muted);
+	--accent-foreground: var(--foreground);
+	--border: #e6e6e6;
+	--input: #d7d7d7;
+	--ring: #636363;
 	--destructive: #a52e37;
-	--card-shadow: 0 4px 18px rgb(12 65 55 / 7%);
+	--card-shadow: 0 4px 18px rgb(0 0 0 / 4%);
 }
 
 :root.dark {
 	color-scheme: dark;
-	--background: #091d17;
-	--foreground: var(--polar);
-	--card: #112c23;
-	--muted: #19392f;
-	--muted-foreground: #aac7b9;
-	--primary: var(--emerald);
-	--primary-foreground: var(--forest);
-	--primary-hover: var(--mint);
-	--accent: var(--brunswick);
-	--accent-foreground: var(--polar);
-	--border: #345448;
-	--input: #709485;
-	--ring: var(--mint);
+	--background: #000;
+	--foreground: #f4f4f4;
+	--card: #101010;
+	--muted: #242424;
+	--muted-foreground: #b3b3b3;
+	--primary: #ebebeb;
+	--primary-foreground: #151515;
+	--primary-hover: #d4d4d4;
+	--highlight: #06d6a0;
+	--highlight-foreground: #101010;
+	--border: #2b2b2b;
+	--input: #424242;
+	--ring: #aaa;
 	--destructive: #ffabae;
 	--card-shadow: 0 4px 18px rgb(0 0 0 / 18%);
 }

@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { PasswordRequirements } from "./PasswordRequirements";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -19,7 +18,6 @@ export function RegistrationForm({
 	isPending,
 	errorCode,
 }: RegistrationFormProps) {
-	const requirementsId = useId();
 	const { t } = useTranslation();
 	const {
 		register,
@@ -47,20 +45,17 @@ export function RegistrationForm({
 				label={t("register.password")}
 				registration={register("password")}
 				errorKey={errors.password?.message}
-				describedBy={requirementsId}
 				type="password"
 				autoComplete="new-password"
-				hint={t("register.passwordHint")}
+				hint={<PasswordRequirements control={control} />}
 			/>
 			<RegistrationField
 				label={t("register.confirmPassword")}
 				registration={register("confirmPassword")}
 				errorKey={errors.confirmPassword?.message}
-				describedBy={requirementsId}
 				type="password"
 				autoComplete="new-password"
 			/>
-			<PasswordRequirements id={requirementsId} control={control} />
 			{errorCode && (
 				<p role="alert" className="mb-4 text-sm text-destructive">
 					{t(`api.${errorCode}`, { defaultValue: t("api.INTERNAL_ERROR") })}
