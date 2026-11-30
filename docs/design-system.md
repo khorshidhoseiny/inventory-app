@@ -12,7 +12,7 @@ The client uses Tailwind CSS v4. Edit the theme in `client/src/styles.css`. The 
 | Dividers, field edges, keyboard focus | `border-border`, `border-input`, `outline-ring` |
 | Validation | `text-destructive`, `border-destructive` |
 
-Use white and black page backgrounds with neutral surfaces, text and focus indicators. Reserve green for the selected authentication method and completed password checks.
+Use white and black page backgrounds with neutral surfaces, text and focus indicators. Use green for primary actions (including Create account and Sign in), the selected authentication method and completed password checks.
 
 Use the shared Button, Card, Input and Label components for controls and surfaces. Add new color roles to both theme definitions before using them in features. Keep palette literals in the theme. Use 10 px corners for controls (`rounded-md`), 14 px for control groups (`rounded-lg`) and 18 px for panels (`rounded-xl`).
 

@@ -44,7 +44,7 @@ export function VerifyEmailPage() {
 					)}
 				</p>
 				<p className="mt-6">
-					<Link to="/login">{t("verify.signIn")}</Link>
+					<Link to="/login" className="text-primary hover:text-primary-hover">{t("verify.signIn")}</Link>
 				</p>
 			</Card>
 		</div>

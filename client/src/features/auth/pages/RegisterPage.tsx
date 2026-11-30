@@ -49,7 +49,7 @@ export function RegisterPage() {
 				/>
 				<p className="mt-5 text-center text-sm text-muted-foreground">
 					{t("register.hasAccount")}{" "}
-					<Link to="/login">{t("register.signIn")}</Link>
+					<Link to="/login" className="text-primary hover:text-primary-hover">{t("register.signIn")}</Link>
 				</p>
 			</Card>
 		</div>

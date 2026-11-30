@@ -48,11 +48,11 @@
 	--card: #fff;
 	--muted: #f4f4f4;
 	--muted-foreground: #606060;
-	--primary: #1a1a1a;
+	--primary: #0f6b4a;
 	--primary-foreground: #fff;
-	--primary-hover: #333;
-	--highlight: #0f6b4a;
-	--highlight-foreground: #fff;
+	--primary-hover: #0c4137;
+	--highlight: var(--primary);
+	--highlight-foreground: var(--primary-foreground);
 	--accent: var(--muted);
 	--accent-foreground: var(--foreground);
 	--border: #e6e6e6;
@@ -69,11 +69,11 @@
 	--card: #101010;
 	--muted: #242424;
 	--muted-foreground: #b3b3b3;
-	--primary: #ebebeb;
-	--primary-foreground: #151515;
-	--primary-hover: #d4d4d4;
-	--highlight: #06d6a0;
-	--highlight-foreground: #101010;
+	--primary: #06d6a0;
+	--primary-foreground: #101010;
+	--primary-hover: #8fe0c0;
+	--highlight: var(--primary);
+	--highlight-foreground: var(--primary-foreground);
 	--border: #2b2b2b;
 	--input: #424242;
 	--ring: #aaa;
@@ -109,6 +109,6 @@
 		min-height: calc(100vh - 74px);
 	}
 	.auth-page a {
-		@apply rounded-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover;
+		@apply rounded-sm font-medium text-foreground underline underline-offset-4;
 	}
 }
