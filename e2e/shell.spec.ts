@@ -9,14 +9,13 @@ for (const width of [375, 1280]) {
 		await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 		await expect(page.locator("html")).toHaveAttribute("lang", "fa");
 		await page.getByRole("button", { name: "پوستهٔ تیره" }).click();
-		await page.getByRole("link", { name: "موجودی" }).click();
-		await expect(
-			page.getByRole("heading", { name: "ورود لازم است" }),
-		).toBeVisible();
+		await page.goto("/stock");
+		await expect(page.getByRole("heading", { name: "ورود" })).toBeVisible();
 		await page.reload();
 		await expect(page.locator("html")).toHaveClass(/dark/);
 		await page.getByRole("button", { name: "English" }).click();
 		await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+		await page.goto("/");
 		await page.route("**/api/v1/health", (route) =>
 			route.fulfill({ status: 503, body: "private diagnostic" }),
 		);

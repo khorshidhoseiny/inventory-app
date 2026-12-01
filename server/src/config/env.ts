@@ -15,6 +15,7 @@ const schema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//),
   APP_BASE_URL: z.string().url().default('http://localhost:5173'),
   RATE_LIMIT_SECRET: z.string().min(32),
+  SESSION_SECRET: z.string().min(32),
   EMAIL_TRANSPORT: z.enum(['smtp', 'memory']).default('memory'),
   SMTP_HOST: optionalString,
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),

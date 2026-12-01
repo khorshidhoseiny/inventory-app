@@ -18,6 +18,10 @@ const resources = {
 			dark: "Dark theme",
 			light: "Light theme",
 			missing: "Page not found",
+			signIn: "Sign in",
+			signOut: "Sign out",
+			signingOut: "Signing out…",
+			sessionLoading: "Restoring your session…",
 			auth: { email: "Email", telegram: "Telegram" },
 			register: {
 				title: "Create an account",
@@ -43,12 +47,14 @@ const resources = {
 				nameRequired: "Enter your name.",
 				nameTooLong: "Name must be 100 characters or fewer.",
 				emailInvalid: "Enter a valid email address.",
+				passwordRequired: "Enter your password.",
 				passwordLength: "Password must contain 12–128 characters.",
 				passwordMismatch: "Passwords do not match.",
 			},
 			registrationStatus: {
 				title: "Check your email",
-				description: "We sent a verification link if this registration is eligible.",
+				description:
+					"We sent a verification link if this registration is eligible.",
 				resend: "Send another link",
 				accepted: "If eligible, a new verification link will arrive shortly.",
 				back: "Back to registration",
@@ -61,13 +67,31 @@ const resources = {
 				errorTitle: "This link cannot be used",
 				signIn: "Back to sign in",
 			},
-			login: { comingSoon: "Sign in will be available in the next milestone." },
+			login: {
+				title: "Sign in",
+				email: "Email",
+				password: "Password",
+				submit: "Sign in",
+				submitting: "Signing in…",
+				noAccount: "Don't have an account?",
+				signUp: "Create one",
+			},
 			api: {
 				VALIDATION_ERROR: "Review the form fields and try again.",
 				RATE_LIMITED: "Too many requests. Please try again later.",
 				EMAIL_ALREADY_REGISTERED: "This email is already registered.",
-				VERIFICATION_INVALID: "This verification link is invalid or was replaced.",
-				VERIFICATION_ALREADY_USED: "This verification link has already been used.",
+				INVALID_CREDENTIALS: "Email or password is incorrect.",
+				ACCOUNT_PENDING: "Your account is awaiting Admin approval.",
+				ACCOUNT_REJECTED: "Your account request was rejected.",
+				ACCOUNT_SUSPENDED: "Your account is suspended.",
+				AUTH_REQUIRED: "Sign in to continue.",
+				AUTH_SESSION_REVOKED: "This session was revoked. Sign in again.",
+				CSRF_INVALID:
+					"Your security token expired. Refresh the page and try again.",
+				VERIFICATION_INVALID:
+					"This verification link is invalid or was replaced.",
+				VERIFICATION_ALREADY_USED:
+					"This verification link has already been used.",
 				VERIFICATION_EXPIRED: "This verification link has expired.",
 				INTERNAL_ERROR: "Something went wrong. Please try again.",
 			},
@@ -89,6 +113,10 @@ const resources = {
 			dark: "پوستهٔ تیره",
 			light: "پوستهٔ روشن",
 			missing: "صفحه پیدا نشد",
+			signIn: "ورود",
+			signOut: "خروج",
+			signingOut: "در حال خروج…",
+			sessionLoading: "در حال بازیابی نشست…",
 			auth: { email: "ایمیل", telegram: "تلگرام" },
 			register: {
 				title: "ایجاد حساب کاربری",
@@ -114,12 +142,14 @@ const resources = {
 				nameRequired: "نام خود را وارد کنید.",
 				nameTooLong: "نام باید حداکثر ۱۰۰ نویسه باشد.",
 				emailInvalid: "یک ایمیل معتبر وارد کنید.",
+				passwordRequired: "رمز عبور خود را وارد کنید.",
 				passwordLength: "رمز عبور باید بین ۱۲ تا ۱۲۸ نویسه باشد.",
 				passwordMismatch: "رمزهای عبور یکسان نیستند.",
 			},
 			registrationStatus: {
 				title: "ایمیل خود را بررسی کنید",
-				description: "اگر این ثبت‌نام واجد شرایط باشد، لینک تأیید ارسال شده است.",
+				description:
+					"اگر این ثبت‌نام واجد شرایط باشد، لینک تأیید ارسال شده است.",
 				resend: "ارسال دوباره لینک",
 				accepted: "در صورت واجد شرایط بودن، لینک جدید به‌زودی ارسال می‌شود.",
 				back: "بازگشت به ثبت‌نام",
@@ -132,12 +162,29 @@ const resources = {
 				errorTitle: "این لینک قابل استفاده نیست",
 				signIn: "بازگشت به ورود",
 			},
-			login: { comingSoon: "ورود در مرحلهٔ بعدی در دسترس قرار می‌گیرد." },
+			login: {
+				title: "ورود",
+				email: "ایمیل",
+				password: "رمز عبور",
+				submit: "ورود",
+				submitting: "در حال ورود…",
+				noAccount: "حساب کاربری ندارید؟",
+				signUp: "ایجاد حساب",
+			},
 			api: {
 				VALIDATION_ERROR: "فیلدهای فرم را بررسی و دوباره تلاش کنید.",
 				RATE_LIMITED: "تعداد درخواست‌ها بیش از حد است. بعداً دوباره تلاش کنید.",
 				EMAIL_ALREADY_REGISTERED: "این ایمیل قبلاً ثبت شده است.",
-				VERIFICATION_INVALID: "لینک تأیید نامعتبر است یا با لینک جدید جایگزین شده است.",
+				INVALID_CREDENTIALS: "ایمیل یا رمز عبور نادرست است.",
+				ACCOUNT_PENDING: "حساب شما در انتظار تأیید ادمین است.",
+				ACCOUNT_REJECTED: "درخواست حساب شما رد شده است.",
+				ACCOUNT_SUSPENDED: "حساب شما تعلیق شده است.",
+				AUTH_REQUIRED: "برای ادامه وارد شوید.",
+				AUTH_SESSION_REVOKED: "این نشست لغو شده است. دوباره وارد شوید.",
+				CSRF_INVALID:
+					"توکن امنیتی منقضی شده است. صفحه را تازه‌سازی و دوباره تلاش کنید.",
+				VERIFICATION_INVALID:
+					"لینک تأیید نامعتبر است یا با لینک جدید جایگزین شده است.",
 				VERIFICATION_ALREADY_USED: "این لینک تأیید قبلاً استفاده شده است.",
 				VERIFICATION_EXPIRED: "اعتبار این لینک تأیید تمام شده است.",
 				INTERNAL_ERROR: "خطایی رخ داد. دوباره تلاش کنید.",
@@ -150,11 +197,11 @@ i18n.on("languageChanged", (lang) => {
 	document.documentElement.dir = i18n.dir(lang);
 	localStorage.setItem("language", lang);
 });
-await i18n
-	.use(initReactI18next)
-	.init({
-		resources,
-		lng: localStorage.getItem("language") === "fa" ? "fa" : "en",
-		fallbackLng: "en",
-		interpolation: { escapeValue: false },
-	});
+await i18n.use(initReactI18next).init({
+	resources,
+	lng: localStorage.getItem("language") === "fa" ? "fa" : "en",
+	fallbackLng: "en",
+	interpolation: { escapeValue: false },
+});
+
+export default i18n;

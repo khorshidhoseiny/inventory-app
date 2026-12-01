@@ -18,7 +18,7 @@ export function AppRoutes() {
 			<Route path="/login" element={<LoginPage />} />
 			<Route element={<ApplicationShell />}>
 				<Route index element={<OverviewPage />} />
-				<Route element={<ActiveAccountRoute active={false} />}>
+				<Route element={<ActiveAccountRoute />}>
 					<Route path="stock" element={<h1>{t("stock")}</h1>} />
 				</Route>
 				<Route path="*" element={<h1>{t("missing")}</h1>} />

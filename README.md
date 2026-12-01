@@ -23,7 +23,9 @@ Stop the development processes with Ctrl+C. Run `docker compose down` to stop th
 
 ## Application shell and quality checks
 
-The overview shows the live API connection. Switch between English and Persian or light and dark themes from the header. Preferences are saved in the current browser. The stock route requires an active account; session restoration belongs to the authentication milestone.
+The overview shows the live API connection. Switch between English and Persian or light and dark themes from the header. Preferences are saved in the current browser. The stock route requires an active account and redirects to the bilingual email sign-in form. Sessions use rotating HttpOnly access and refresh cookies, in-memory CSRF tokens, and automatic restoration across reloads and coordinated browser tabs.
+
+Set a unique random `SESSION_SECRET` of at least 32 characters in every deployed environment. Changing it invalidates every issued JWT. The local and production cookie names and flags are selected automatically from `NODE_ENV`.
 
 Run `npm run lint` to check both workspaces, `npm run format` to format source files, and `npm test` for the client and server tests. With the local database running and the server environment file configured, install a browser with `npx playwright install chromium`, then run `npm run verify` for the same checks as CI. Set `CHROMIUM_PATH` to use an existing Chromium executable.
 

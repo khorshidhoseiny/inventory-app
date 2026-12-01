@@ -1,22 +1,59 @@
 export class ApiError extends Error {
-	constructor(readonly code: string) {
+	constructor(
+		readonly code: string,
+		readonly status: number,
+		readonly fields?: Record<string, string>,
+	) {
 		super(code);
 		this.name = "ApiError";
 	}
 }
 
-export async function postJson<T>(path: string, body: unknown): Promise<T> {
+let csrfToken: string | undefined;
+
+export function setCsrfToken(token?: string) {
+	csrfToken = token;
+}
+
+async function requestJson<T>(
+	path: string,
+	options: RequestInit = {},
+	requireCsrf = false,
+): Promise<T> {
+	const headers = new Headers(options.headers);
+	if (options.body) headers.set("Content-Type", "application/json");
+	if (requireCsrf && csrfToken) headers.set("X-CSRF-Token", csrfToken);
 	const response = await fetch(path, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(body),
+		credentials: "include",
+		...options,
+		headers,
 	});
 	const payload = (await response.json()) as {
 		data?: T;
-		error?: { code?: string };
+		error?: { code?: string; fields?: Record<string, string> };
 	};
 	if (!response.ok || !payload.data) {
-		throw new ApiError(payload.error?.code ?? "INTERNAL_ERROR");
+		throw new ApiError(
+			payload.error?.code ?? "INTERNAL_ERROR",
+			response.status,
+			payload.error?.fields,
+		);
 	}
 	return payload.data;
+}
+
+export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+	return requestJson(path, { signal });
+}
+
+export function postJson<T>(
+	path: string,
+	body: unknown,
+	options: { csrf?: boolean } = {},
+): Promise<T> {
+	return requestJson(
+		path,
+		{ method: "POST", body: JSON.stringify(body) },
+		options.csrf,
+	);
 }

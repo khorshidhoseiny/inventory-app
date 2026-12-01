@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import mongoose from "mongoose";
 
 const mongoUri =
-	"mongodb://127.0.0.1:27017/inventory_app?replicaSet=rs0&directConnection=true";
+	"mongodb://127.0.0.1:27017/inventory_app_e2e?replicaSet=rs0&directConnection=true";
 
 test("email registration reaches verified pending state", async ({ page, request }) => {
 	const email = `browser-${Date.now()}@example.com`;

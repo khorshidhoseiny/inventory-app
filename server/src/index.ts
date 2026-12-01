@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import { createApp } from "./app.js";
 import { RegistrationService } from "./auth/registration.js";
+import { SessionService } from "./auth/session.js";
 import { readConfig } from "./config/env.js";
 import { connectDatabase } from "./db/connect.js";
 import { EmailDeliveryService } from "./email/delivery.js";
@@ -27,8 +28,15 @@ try {
 		delivery,
 		rateLimitSecret: config.RATE_LIMIT_SECRET,
 	});
+	const sessionService = new SessionService({
+		secret: config.SESSION_SECRET,
+		rateLimitSecret: config.RATE_LIMIT_SECRET,
+	});
 	const app = createApp({
 		registrationService,
+		sessionService,
+		allowedOrigin: new URL(config.APP_BASE_URL).origin,
+		production: config.NODE_ENV === "production",
 		memoryEmailSender,
 		exposeTestEmail: config.NODE_ENV === "test" && Boolean(memoryEmailSender),
 	});
@@ -50,7 +58,9 @@ try {
 	process.once("SIGTERM", shutdown);
 	process.once("SIGINT", shutdown);
 } catch {
-	console.error("API startup failed. Check configuration and MongoDB availability.");
+	console.error(
+		"API startup failed. Check configuration and MongoDB availability.",
+	);
 	process.exitCode = 1;
 	await mongoose.disconnect();
 }

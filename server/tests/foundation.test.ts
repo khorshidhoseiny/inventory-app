@@ -17,6 +17,7 @@ test("production requires SMTP while local blank SMTP values are accepted", () =
 	const common = {
 		MONGODB_URI: "mongodb://127.0.0.1:27017/inventory_app_test",
 		RATE_LIMIT_SECRET: "a".repeat(32),
+		SESSION_SECRET: "b".repeat(32),
 		SMTP_HOST: "",
 		SMTP_USER: "",
 		SMTP_PASSWORD: "",

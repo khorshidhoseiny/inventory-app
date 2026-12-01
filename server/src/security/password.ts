@@ -11,3 +11,10 @@ export function hashPassword(password: string): Promise<string> {
 		hashLength: 32,
 	});
 }
+
+export function verifyPassword(
+	hash: string,
+	password: string,
+): Promise<boolean> {
+	return argon2.verify(hash, password);
+}
