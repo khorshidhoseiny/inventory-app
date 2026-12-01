@@ -98,10 +98,10 @@
 }
 
 @layer components {
-	nav a {
+	nav:not(.app-sidebar-nav) a {
 		@apply block rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground;
 	}
-	nav a[aria-current="page"] {
+	nav:not(.app-sidebar-nav) a[aria-current="page"] {
 		@apply bg-accent font-bold text-accent-foreground;
 	}
 	.auth-page {

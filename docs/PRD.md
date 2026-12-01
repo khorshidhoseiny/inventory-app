@@ -86,9 +86,9 @@ Public registration assigns `STAFF` and rejects requests that supply a role. Aft
 
 Create the initial Admin through an idempotent server-side seed. Read the initial name, normalized email and password from protected environment variables or interactive standard input, never command-line arguments. Apply the normal password policy. If an Admin already exists, exit without creating another privileged User. A rerun for the same seeded Admin is a no-op; conflicting existing identity data fails safely.
 
-An Admin can promote an active, email-verified Staff User to Admin or demote another Admin to Staff. An Admin cannot change their own role. Protect the last active Admin from demotion and suspension. Role changes and suspension/reactivation require a successful password check in the Admin's current session within the last 10 minutes.
+An Admin can promote an active, email-verified Staff User to Admin or demote another Admin to Staff. An Admin cannot change their own role or suspend their own account, even if other Admins exist. Protect the last active Admin from demotion and suspension, including concurrent operations. Revoke all sessions on promotion or demotion and require a new sign-in. Role changes and suspension/reactivation require a successful password check in the Admin's current session within the last 10 minutes.
 
-An Admin can invite a Staff member by name and email. Keep the invitation separate from User records until redemption. The single-use invitation expires after 72 hours. Sending a replacement invalidates its predecessor and is limited to three invitations per address per hour. An existing User email cannot be invited. Redeeming the link proves email ownership, lets the recipient set and confirm a password, and creates an active Staff User because the Admin already authorized access.
+An Admin can invite a Staff member by name and email. Keep the invitation separate from User records until redemption. The single-use invitation expires after 72 hours. Sending a replacement invalidates its predecessor and is limited to three invitations per address per hour. An existing User email cannot be invited. Redeeming the link proves email ownership, lets the recipient set and confirm a password, and creates an active Staff User because the Admin already authorized access. Admins may revoke unused invitations without deleting their history. A valid invitation reserves its normalized email against both public signup methods until redeemed, expired or revoked; public responses must not enumerate invitations or Users. Acceptance uses read-only name/email, password confirmation and secure automatic sign-in; the Staff member lands on the Dashboard (the existing protected landing route until the Dashboard ships). The Admin can select English or Persian for the invitation, defaulting to the current UI language; acceptance initially uses that locale.
 
 ## 4. Registration and Login Methods
 
@@ -225,6 +225,17 @@ Standalone Suppliers page **[ASSUMPTION: confirmed direction, detailed UX inferr
 - Registration Status distinguishes “Check your email” from “Awaiting Admin approval.” Provide both English LTR and Persian RTL states.
 - The Admin Users page separates the verified pending review queue from general User management. It supports review decisions, Staff invitations, suspension/reactivation, reopening a rejected application and initiating email password recovery. It does not edit a User's email.
 - Profile/Security shows User status and the read-only verified email, and offers Telegram linking and disconnection under the recent-password rule in §4.3.
+
+### 6.8 T-006 interview decisions and shared layout [CONFIRMED]
+
+The approved [T-006 implementation plan](T-006-implementation-plan.md) records all 19 interview decisions, including the five sequential delivery patches. It supplements the original requirements; its explicitly proposed technical details remain proposals until implemented and verified.
+
+- One shared Admin/Staff application shell, role-aware navigation, desktop collapsible sidebar with persisted preference, mobile modal navigation, mirrored RTL/LTR, breadcrumbs, theme/language switches and account menu. Keep unimplemented routes out of navigation. Public auth and the existing public overview remain available.
+- Admin Users has All Users (default), Review Queue with verified-pending count and Invitations. Four clickable server-derived cards summarize total, active, verified pending and suspended accounts. Unverified pending accounts are read-only. User rows show name/avatar initials, email, role, status, email verification, creation date, last login and permitted actions.
+- Server-side search by name/email, combined role/status/verification filters, name/creation-date sorting, newest first by default, page sizes 10/20/50 (default 10), URL state and reset to page one on filter changes; debounce search by 300 ms. No bulk mutations. Use TanStack Table and Query, contextual shadcn Skeletons, localized empty/error states and safe pending states.
+- Use row DropdownMenu, read-only details Sheet, direct Approve/Reject actions in the review queue, centered confirmations and password proof dialogs, React Hook Form/Zod and Sonner. No audit Activity UI in this release. Audit records remain append-only.
+- Rejection reason is optional, private to Admin audit metadata, and omitted from email. Reopening retains verified identity and sends no email. Notify on approval, rejection, role changes, suspension and reactivation using the User's stored locale. Mail failure never reverses the account decision. T-006 mail uses at most three automatic retries with increasing delay and safe manual retry; retain the existing five-retry verification policy. Invitation retry uses the same valid link; replacement issues a fresh link and invalidates the predecessor. Store lifecycle and delivery state separately.
+- Track nullable `lastLoginAt` for successful sign-in (including invitation auto-login and later Telegram sign-in), never token refresh. Show localized relative time, exact timestamp on hover/focus and a never-signed-in state.
 
 ## 7. Pricing and Catalog Rules
 
@@ -540,7 +551,7 @@ All application routes under `/api/v1`. JSON response envelope **[ASSUMPTION]**:
 | PATCH | `/users/:id/role` | Promote active verified Staff or demote another Admin |
 | POST | `/users/:id/reset-password` | Initiate email recovery for Staff |
 
-These routes require an active Admin. Guard status and role transitions server-side, including the verified-email prerequisite for approval, prohibition on changing one's own role, and protection for the last active Admin. **[ASSUMPTION]** Paginate and filter the Users list on the server.
+These routes require an active Admin. Guard status and role transitions server-side, including the verified-email prerequisite for approval, prohibition on changing one's own role, and protection for the last active Admin. **[CONFIRMED in T-006 interview]** Paginate, filter and sort the Users list on the server as specified in §6.8.
 
 ### 10.5 Query, validation and errors
 

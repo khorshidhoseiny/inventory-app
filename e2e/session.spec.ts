@@ -37,6 +37,37 @@ test("seeded Admin signs in, restores through refresh, and logs out", async ({
 	await expect(page).toHaveURL(/\/stock$/);
 	await expect(page.getByRole("heading", { name: "Stock" })).toBeVisible();
 
+	// T-006A: shared shell behavior for a real authenticated session.
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(page.getByRole("navigation", { name: "Navigation" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "Stock" })).toHaveAttribute("aria-current", "page");
+	await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
+	await page.getByRole("button", { name: "Collapse sidebar" }).click();
+	await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+	await page.getByRole("button", { name: "Expand sidebar" }).click();
+
+	await page.setViewportSize({ width: 375, height: 800 });
+	await page.getByRole("button", { name: "Open navigation" }).click();
+	const mobileMenu = page.getByRole("dialog", { name: "Navigation" });
+	await expect(mobileMenu).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(mobileMenu).not.toBeVisible();
+	await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
+	await page.getByRole("button", { name: "فارسی" }).click();
+	await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+	await page.getByRole("button", { name: "باز کردن منو" }).click();
+	const rtlMenu = page.getByRole("dialog", { name: "ناوبری" });
+	await expect(rtlMenu).toBeVisible();
+	const bounds = await rtlMenu.boundingBox();
+	expect(bounds).not.toBeNull();
+	expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeCloseTo(375, 0);
+	await rtlMenu.getByRole("link", { name: "موجودی" }).click();
+	await expect(rtlMenu).not.toBeVisible();
+	await page.getByRole("button", { name: "English" }).click();
+	await page.setViewportSize({ width: 1280, height: 800 });
+
 	const cookies = await context.cookies();
 	const access = cookies.find((cookie) => cookie.name === "inventory_access");
 	const refresh = cookies.find((cookie) => cookie.name === "inventory_refresh");
@@ -65,6 +96,7 @@ test("seeded Admin signs in, restores through refresh, and logs out", async ({
 		.toBe(true);
 	await secondTab.close();
 
+	await page.getByRole("button", { name: "Account menu" }).click();
 	await page.getByRole("button", { name: "Sign out" }).click();
 	await expect(page).toHaveURL(/\/login$/);
 	await expect
