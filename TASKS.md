@@ -45,10 +45,10 @@ Each task below includes Express/MongoDB, the corresponding React interaction, E
 
   - **Approved incremental delivery**: [T-006 implementation plan](docs/T-006-implementation-plan.md) records the interview decisions. Keep T-006 unchecked until the complete vertical slice passes.
     - [ ] T-006A — Shared UI foundation, shell and documented decisions (source patch prepared; runtime verification pending).
-    - [ ] T-006B — Admin-only read path, users table, statistics and last login.
-    - [ ] T-006C — Review workflow and notification infrastructure.
-    - [ ] T-006D — Account lifecycle, role security and session revocation.
-    - [ ] T-006E — Staff invitations, redemption and full T-006 verification.
+    - [ ] T-006B — Admin-only read path, users table, statistics and last login (source patch prepared; see [T-006B handoff](docs/T-006B-handoff.md) for pending verification).
+    - [ ] T-006C — Review workflow and notification infrastructure (source patch prepared; see [T-006C handoff](docs/T-006C-handoff.md); runtime verification pending).
+    - [ ] T-006D — Account lifecycle, role security and session revocation (source patch prepared; see [T-006D handoff](docs/T-006D-handoff.md); runtime verification pending).
+    - [ ] T-006E — Staff invitations and redemption (source patch prepared; see [T-006E handoff](docs/T-006E-handoff.md); full T-006 verification pending).
   - **T-006A limitations**: npm registry/dependencies unavailable in the patch environment; Node 22/npm 10 rather than the required 24/11; no MongoDB/Docker. Upstream shadcn Sidebar/Sheet could not be installed; local accessible native adapter supplied pending review. `npm ci --offline --ignore-scripts --no-audit --no-fund` failed with ENOTCACHED (zod tarball unavailable). Changed TypeScript/TSX files passed standalone transpile/syntax validation; this is not a full typecheck. Full lint, typecheck, unit, build and browser checks remain required. Do not mark the parent task complete.
 
 - [ ] **T-007 — Email password recovery end to end.** Depends on T-006. Build the forgot/reset APIs, token storage, email delivery, localized request and new-password forms, the link from sign-in, and the Admin Users action to initiate recovery for Staff.

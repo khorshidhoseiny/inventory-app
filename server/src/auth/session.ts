@@ -6,7 +6,7 @@ import {
 	timingSafeEqual,
 } from "node:crypto";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
-import mongoose, { Types } from "mongoose";
+import mongoose, { Types, type ClientSession } from "mongoose";
 import { z } from "zod";
 
 import { AuditEvent } from "../models/audit-event.js";
@@ -110,44 +110,30 @@ export class SessionService {
 		}
 
 		const now = this.#now();
+		return mongoose.connection.transaction(async (session) => {
+			const stillActive = await User.updateOne(
+				{ _id: user._id, status: "active", role: user.role, passwordHash: user.passwordHash },
+				{ $max: { lastLoginAt: now }, $inc: { adminMutationVersion: 1 } },
+				{ session },
+			);
+			if (stillActive.matchedCount !== 1) throw new AuthError("AUTH_REQUIRED", 401);
+			await LoginAttempt.deleteMany({ emailKey: keys.emailKey }).session(session);
+			return this.persistLoginSession(userView(user), session, now, "password");
+		});
+	}
+
+	/** Only called by invitation redemption inside the user-creation transaction. */
+	async createInvitationSession(user: SessionUser, session: ClientSession, now: Date) {
+		return this.persistLoginSession(user, session, now, "invitation");
+	}
+
+	private async persistLoginSession(user: SessionUser, session: ClientSession, now: Date, method: "password" | "invitation") {
 		const sessionId = new Types.ObjectId();
 		const familyId = randomUUID();
-		const pair = await this.issuePair(
-			sessionId.toString(),
-			familyId,
-			user._id.toString(),
-			now,
-		);
-		await mongoose.connection.transaction(async (session) => {
-			await RefreshSession.create(
-				[
-					{
-						_id: sessionId,
-						userId: user._id,
-						familyId,
-						refreshTokenHash: pair.refreshTokenHash,
-						passwordVerifiedAt: now,
-						expiresAt: new Date(now.getTime() + refreshLifetimeSeconds * 1_000),
-					},
-				],
-				{ session },
-			);
-			await LoginAttempt.deleteMany({ emailKey: keys.emailKey }).session(
-				session,
-			);
-			await AuditEvent.create(
-				[
-					{
-						type: "USER_LOGIN",
-						actorUserId: user._id,
-						subjectUserId: user._id,
-						metadata: { method: "password", sessionFamilyId: familyId },
-					},
-				],
-				{ session },
-			);
-		});
-		return { user: userView(user), ...pair };
+		const pair = await this.issuePair(String(sessionId), familyId, user.id, now);
+		await RefreshSession.create([{ _id: sessionId, userId: user.id, familyId, refreshTokenHash: pair.refreshTokenHash, passwordVerifiedAt: now, expiresAt: new Date(now.getTime() + refreshLifetimeSeconds * 1_000) }], { session });
+		await AuditEvent.create([{ type: "USER_LOGIN", actorUserId: user.id, subjectUserId: user.id, metadata: { method, sessionFamilyId: familyId } }], { session });
+		return { user, ...pair };
 	}
 
 	async currentUser(accessToken: string): Promise<SessionUser> {
@@ -163,6 +149,31 @@ export class SessionService {
 		const user = await User.findById(claims.sub);
 		if (user?.status !== "active") throw new AuthError("AUTH_REQUIRED", 401);
 		return userView(user);
+	}
+
+	/** Mutations require the current access session and session-bound CSRF. */
+	async authorizeAdminMutation(accessToken: string, csrfToken: string, ip: string, recentPassword = false, password?: string) {
+		const claims = await this.verifyToken(accessToken, "access");
+		const filter = { _id: claims.sid, familyId: claims.fid, userId: claims.sub, revokedAt: { $exists: false }, expiresAt: { $gt: this.#now() } };
+		const session = await RefreshSession.findOne(filter);
+		if (!session) throw new AuthError("AUTH_REQUIRED", 401);
+		this.assertCsrf(session.csrfTokenHashes, csrfToken);
+		const user = await User.findOne({ _id: claims.sub, status: "active" }).select("+passwordHash");
+		if (!user) throw new AuthError("AUTH_REQUIRED", 401);
+		if (user.role !== "ADMIN") throw new AuthError("FORBIDDEN", 403);
+		const now = this.#now();
+		if (recentPassword && (!session.passwordVerifiedAt || now.getTime() - session.passwordVerifiedAt.getTime() > 600_000)) {
+			if (!password) throw new AuthError("PASSWORD_REAUTH_REQUIRED", 403);
+			const keys = this.loginKeys(user.email, ip);
+			await this.assertLoginAllowed(keys);
+			if (!await verifyPassword(user.passwordHash, password)) {
+				await LoginAttempt.create({ ...keys, createdAt: now });
+				throw new AuthError("INVALID_REAUTH_PASSWORD", 403);
+			}
+			const updated = await RefreshSession.updateOne(filter, { $set: { passwordVerifiedAt: now } });
+			if (updated.matchedCount !== 1) throw new AuthError("AUTH_REQUIRED", 401);
+		}
+		return { ...userView(user), sessionId: String(session._id) };
 	}
 
 	async createCsrfToken(accessToken?: string, refreshToken?: string) {

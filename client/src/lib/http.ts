@@ -49,11 +49,15 @@ export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 export function postJson<T>(
 	path: string,
 	body: unknown,
-	options: { csrf?: boolean } = {},
+	options: { csrf?: boolean; signal?: AbortSignal } = {},
 ): Promise<T> {
 	return requestJson(
 		path,
-		{ method: "POST", body: JSON.stringify(body) },
+		{ method: "POST", body: JSON.stringify(body), signal: options.signal },
 		options.csrf,
 	);
+}
+
+export function patchJson<T>(path: string, body: unknown, options: { csrf?: boolean } = {}): Promise<T> {
+	return requestJson(path, { method: "PATCH", body: JSON.stringify(body) }, options.csrf);
 }

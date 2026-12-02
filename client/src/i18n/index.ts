@@ -1,8 +1,12 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { invitationTranslations } from "@/features/invitations/translations";
+import { adminUsersTranslations } from "@/features/users/translations";
 
 const resources = {
 	en: {
+		adminUsers: adminUsersTranslations.en,
+		invitations: invitationTranslations.en,
 		translation: {
 			app: "Inventory",
 			nav: "Navigation",
@@ -111,6 +115,8 @@ const resources = {
 		},
 	},
 	fa: {
+		adminUsers: adminUsersTranslations.fa,
+		invitations: invitationTranslations.fa,
 		translation: {
 			app: "مدیریت انبار",
 			nav: "ناوبری",

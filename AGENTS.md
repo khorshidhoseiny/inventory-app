@@ -54,6 +54,14 @@ Key business rules:
 - Do not commit, push, open a PR, deploy, run database migrations on shared environments, or modify cloud credentials without explicit approval.
 - Do not expose credentials, JWTs, OTPs or personal data in source code, test fixtures, logs, responses or commits. Use `.env.example`, never real secrets.
 
+## React client conventions
+- Keep each feature's API functions in `api.ts` and named TanStack Query hooks under `features/<feature>/hooks/`. Components consume hooks instead of defining `useQuery`/`useMutation` inline. Keep query keys centralized, typed and scoped to the relevant identity; use mutation lifecycle callbacks and explicit invalidation for server-state changes.
+- Do not copy query results, props, URL filters or derived values into `useState`. Use TanStack Query for server state, React Router for shareable view state, React Hook Form for forms and pure render-time derivation for calculated values.
+- Handle user actions in event handlers. Avoid `useEffect` for data fetching, derived state, mirrored props, and mutation success/error handling. Effects are allowed when essential for an external subscription, timer, DOM integration or URL reconciliation; isolate them in narrowly named hooks, document the reason and clean up correctly.
+- Use local state only for genuine ephemeral UI state (for example a dialog selection or a debounce/clock value). Do not misuse the query cache as a general-purpose UI store. Keep hooks feature-local unless genuinely reusable; do not hide avoidable effects behind generic lifecycle hooks.
+- Return the native TanStack Query status/result contract (data, isPending, isFetching, isError, error, refetch, mutate/mutateAsync as applicable) from named feature hooks. Do not mirror these flags in useState or derive duplicate loading/error lifecycles. Compose shared mutation authorization/error/invalidation policies in reusable hooks; extract repeated logic with a real shared responsibility, not speculative generic wrappers.
+- Separate table configuration, query/mutation hooks and presentational components. Pass AbortSignal for cancelable reads. Test rapid filter changes, reset/back navigation, unmount cleanup, and stale-response or authorization boundaries as applicable.
+
 ## Done criteria and handoff
 A task is `DONE` only if its acceptance criteria are met and the relevant test/lint/build commands were actually run successfully (or a blocker is explicitly documented). Before marking done:
 1. Summarize changed files and behavior.

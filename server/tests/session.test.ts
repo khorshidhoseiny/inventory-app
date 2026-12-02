@@ -392,3 +392,100 @@ test("an expired access token restores through the current refresh family", asyn
 		await server.close();
 	}
 });
+
+test("Admin read APIs authorize current roles and expose only safe, filtered records", async () => {
+	const admin = await createUser("admin-read@example.com");
+	await User.updateOne({ _id: admin._id }, { $set: { role: "ADMIN", name: "Admin Reader" } });
+	const staff = await createUser("staff-read@example.com");
+	const verified = await createUser("verified@example.com", "pending");
+	const unverified = await createUser("unverified@example.com", "pending");
+	await User.updateOne({ _id: unverified._id }, { $unset: { emailVerifiedAt: 1 } });
+	await User.updateOne({ _id: verified._id }, { $set: { name: "A [literal] Applicant", telegramUserId: "123456789" } });
+	await createUser("rejected@example.com", "rejected");
+	await createUser("suspended@example.com", "suspended");
+	await User.insertMany(Array.from({ length: 12 }, (_, index) => ({
+		name: `Paged ${String(index).padStart(2, "0")}`,
+		email: `paged-${index}@example.com`, passwordHash, role: "STAFF", status: "active", preferredLanguage: "en", emailVerifiedAt: new Date(),
+	})));
+	const oldLogin = await AuditEvent.create({ type: "USER_LOGIN", actorUserId: staff._id, subjectUserId: staff._id, metadata: { method: "password", sessionFamilyId: "private-test-metadata" } });
+	const server = await listen();
+	const adminJar = new CookieJar();
+	const staffJar = new CookieJar();
+	try {
+		for (const path of ["/api/v1/users", "/api/v1/users/summary", `/api/v1/users/${verified._id}`]) {
+			assert.equal((await request(server.url, path)).status, 401);
+		}
+		assert.equal((await login(server.url, adminJar, "admin-read@example.com")).status, 200);
+		const summary = await request(server.url, "/api/v1/users/summary", { jar: adminJar });
+		assert.equal(summary.status, 200);
+		assert.equal(summary.headers.get("cache-control"), "no-store");
+		assert.deepEqual((await summary.json()).data, { total: 18, active: 14, pendingReview: 1, suspended: 1 });
+
+		const legacy = await request(server.url, `/api/v1/users/${staff._id}`, { jar: adminJar });
+		assert.equal(legacy.status, 200);
+		assert.equal((await legacy.json()).data.user.lastLoginAt, oldLogin.createdAt.toISOString());
+
+		const queue = await request(server.url, "/api/v1/users?status=pending&verification=verified", { jar: adminJar });
+		assert.equal(queue.status, 200);
+		const queueData = (await queue.json()).data;
+		assert.equal(queueData.total, 1);
+		assert.equal(queueData.items[0].id, String(verified._id));
+		assert.equal(queueData.items[0].lastLoginAt, null);
+		assert.deepEqual(Object.keys(queueData.items[0]).sort(), ["id", "name", "email", "role", "status", "preferredLanguage", "emailVerifiedAt", "createdAt", "lastLoginAt"].sort());
+		const detail = await request(server.url, `/api/v1/users/${verified._id}`, { jar: adminJar });
+		assert.equal(detail.status, 200);
+		assert.deepEqual((await detail.json()).data.user, queueData.items[0]);
+		const unverifiedList = await request(server.url, "/api/v1/users?status=pending&verification=unverified", { jar: adminJar });
+		assert.equal((await unverifiedList.json()).data.items[0].id, String(unverified._id));
+
+		const literal = await request(server.url, "/api/v1/users?search=%5Bliteral%5D&role=STAFF&status=pending", { jar: adminJar });
+		assert.equal((await literal.json()).data.total, 1);
+		const wildcard = await request(server.url, "/api/v1/users?search=.*", { jar: adminJar });
+		assert.equal((await wildcard.json()).data.total, 0);
+		const emailSearch = await request(server.url, "/api/v1/users?search=VERIFIED%40EXAMPLE.COM", { jar: adminJar });
+		assert.equal((await emailSearch.json()).data.total, 2); // substring search matches unverified too
+		const secondPage = await request(server.url, "/api/v1/users?search=paged&sortBy=name&sortDir=asc&page=2&limit=10", { jar: adminJar });
+		const pageData = (await secondPage.json()).data;
+		assert.equal(pageData.total, 12);
+		assert.deepEqual(pageData.items.map((item: { name: string }) => item.name), ["Paged 10", "Paged 11"]);
+
+		for (const suffix of ["?limit=100", "?page=0", "?page=1&page=2", "?sortBy=passwordHash", "?role=OWNER", "?search%5B%24ne%5D=x", "/invalid-id"]) {
+			assert.equal((await request(server.url, `/api/v1/users${suffix}`, { jar: adminJar })).status, 400);
+		}
+		assert.equal((await request(server.url, `/api/v1/users/${new mongoose.Types.ObjectId()}`, { jar: adminJar })).status, 404);
+		assert.equal((await login(server.url, staffJar, "staff-read@example.com")).status, 200);
+		for (const path of ["/api/v1/users", "/api/v1/users/summary", `/api/v1/users/${verified._id}`]) {
+			assert.equal((await request(server.url, path, { jar: staffJar })).status, 403);
+		}
+		// Authorization reads the current database role, not an old JWT claim.
+		await User.updateOne({ _id: admin._id }, { $set: { role: "STAFF" } });
+		assert.equal((await request(server.url, "/api/v1/users", { jar: adminJar })).status, 403);
+		await User.updateOne({ _id: admin._id }, { $set: { status: "suspended" } });
+		assert.equal((await request(server.url, "/api/v1/users/summary", { jar: adminJar })).status, 401);
+	} finally {
+		await server.close();
+	}
+});
+
+test("lastLoginAt is written by successful sign-in but not invalid credentials or token refresh", async () => {
+	const user = await createUser("active@example.com");
+	let now = new Date();
+	const server = await listen({ now: () => now });
+	const jar = new CookieJar();
+	try {
+		assert.equal((await request(server.url, "/api/v1/auth/login/email", { method: "POST", body: { email: user.email, password: "incorrect password" } })).status, 401);
+		assert.equal((await User.findById(user._id))?.lastLoginAt, undefined);
+		assert.equal((await login(server.url, jar)).status, 200);
+		const first = now.toISOString();
+		assert.equal((await User.findById(user._id))?.lastLoginAt?.toISOString(), first);
+		now = new Date(now.getTime() + 60_000);
+		const token = await csrf(server.url, jar);
+		assert.equal((await request(server.url, "/api/v1/auth/refresh", { jar, method: "POST", body: {}, csrf: token })).status, 200);
+		assert.equal((await User.findById(user._id))?.lastLoginAt?.toISOString(), first);
+		now = new Date(now.getTime() + 60_000);
+		assert.equal((await login(server.url, new CookieJar())).status, 200);
+		assert.equal((await User.findById(user._id))?.lastLoginAt?.toISOString(), now.toISOString());
+	} finally {
+		await server.close();
+	}
+});

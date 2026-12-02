@@ -7,16 +7,19 @@ type NavigationItem = {
 	adminOnly?: boolean;
 };
 
-// Only include routes that have shipped. Add /users in T-006B after its guard
-// and real read API are available; future inventory routes follow their slices.
+export const usersNavigationItem: NavigationItem = {
+	to: "/users",
+	label: "shell.users",
+	icon: Users,
+	adminOnly: true,
+};
+
+// Only shipped routes appear in the sidebar.
 export const navigationItems: NavigationItem[] = [
 	{ to: "/", label: "overview", icon: LayoutDashboard },
 	{ to: "/stock", label: "stock", icon: Boxes },
+	usersNavigationItem,
 ];
-
-export const usersNavigationItem: NavigationItem = {
-	to: "/users", label: "shell.users", icon: Users, adminOnly: true,
-};
 
 export function visibleNavigation(role: "ADMIN" | "STAFF", items = navigationItems) {
 	return items.filter((item) => !item.adminOnly || role === "ADMIN");

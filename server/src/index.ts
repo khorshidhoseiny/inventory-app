@@ -1,5 +1,8 @@
 import mongoose from "mongoose";
 
+import { InvitationService } from "./invitations/service.js";
+import { StaffInvitation } from "./models/staff-invitation.js";
+import { EmailIdentity } from "./invitations/identity.js";
 import { createApp } from "./app.js";
 import { RegistrationService } from "./auth/registration.js";
 import { SessionService } from "./auth/session.js";
@@ -11,6 +14,8 @@ import { MemoryEmailSender, SmtpEmailSender } from "./email/sender.js";
 try {
 	const config = readConfig(process.env);
 	await connectDatabase(config.MONGODB_URI);
+	// Ensure new collections and unique indexes exist before transactions use them.
+	await Promise.all([StaffInvitation.init(), EmailIdentity.init()]);
 	const memoryEmailSender =
 		config.EMAIL_TRANSPORT === "memory" ? new MemoryEmailSender() : undefined;
 	const sender =
@@ -23,7 +28,7 @@ try {
 			password: config.SMTP_PASSWORD as string,
 			from: config.MAIL_FROM as string,
 		});
-	const delivery = new EmailDeliveryService(sender, config.APP_BASE_URL);
+	const delivery = new EmailDeliveryService(sender, config.APP_BASE_URL, config.SESSION_SECRET);
 	const registrationService = new RegistrationService({
 		delivery,
 		rateLimitSecret: config.RATE_LIMIT_SECRET,
@@ -34,6 +39,7 @@ try {
 	});
 	const app = createApp({
 		registrationService,
+		invitationService: new InvitationService(config.SESSION_SECRET, sessionService),
 		sessionService,
 		allowedOrigin: new URL(config.APP_BASE_URL).origin,
 		production: config.NODE_ENV === "production",
@@ -49,7 +55,7 @@ try {
 		}
 		console.log("API listening on port", config.PORT);
 	});
-	const worker = setInterval(() => void delivery.deliverDue(), 30_000);
+	const worker = setInterval(() => { void delivery.deliverDue().catch(() => console.error("Email delivery worker failed.")); }, 30_000);
 	worker.unref();
 	const shutdown = () => {
 		clearInterval(worker);

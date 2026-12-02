@@ -1,6 +1,7 @@
 import { healthPath, healthyResponse } from "@inventory/shared";
 import express, { type ErrorRequestHandler } from "express";
 import mongoose from "mongoose";
+import { acceptInvitationSchema, createInvitationSchema, invitationPageSchema, invitationTokenSchema, type InvitationService } from "./invitations/service.js";
 import { ZodError } from "zod";
 
 import {
@@ -18,9 +19,13 @@ import {
 	type SessionService,
 } from "./auth/session.js";
 import type { MemoryEmailSender } from "./email/sender.js";
+import { changeAccount, lifecycleBodySchema, roleBodySchema } from "./users/lifecycle.js";
+import { decideReview, getReviewNotification, retryReviewNotification, retryReviewSchema, reviewBodySchema } from "./users/review.js";
+import { adminUserQuerySchema, getAdminUser, getAdminUserSummary, listAdminUsers, userIdSchema } from "./users/read.js";
 
 interface AppDependencies {
 	registrationService?: RegistrationService;
+	invitationService?: InvitationService;
 	sessionService?: SessionService;
 	allowedOrigin?: string;
 	production?: boolean;
@@ -160,6 +165,138 @@ export function createApp(dependencies: AppDependencies = {}) {
 			next(error);
 		}
 	});
+
+	// Authorize the current session and current database role for EVERY read.
+	// Client-side route guards and navigation never grant permission.
+	app.use("/api/v1/users", async (request, response, next) => {
+		response.setHeader("Cache-Control", "no-store");
+		try {
+			if (!dependencies.sessionService) throw new AuthError("SERVICE_UNAVAILABLE", 503);
+			const names = cookieNames(Boolean(dependencies.production));
+			const accessToken = parseCookies(request.headers.cookie)[names.access];
+			if (!accessToken) throw new AuthError("AUTH_REQUIRED", 401);
+			const user = await dependencies.sessionService.currentUser(accessToken);
+			if (user.role !== "ADMIN") throw new AuthError("FORBIDDEN", 403);
+			next();
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	app.get("/api/v1/users", async (request, response, next) => {
+		try {
+			const query = adminUserQuerySchema.parse(request.query);
+			response.status(200).json({ data: await listAdminUsers(query) });
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	app.get("/api/v1/users/summary", async (_request, response, next) => {
+		try {
+			response.status(200).json({ data: await getAdminUserSummary() });
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	function invitations() {
+		if (!dependencies.invitationService) throw new AuthError("SERVICE_UNAVAILABLE", 503);
+		return dependencies.invitationService;
+	}
+	app.get("/api/v1/users/invitations", async (request, response, next) => {
+		try {
+			const { page, limit } = invitationPageSchema.parse(request.query);
+			response.json({ data: await invitations().list(page, limit) });
+		} catch (error) { next(error); }
+	});
+	app.post("/api/v1/users", async (request, response, next) => {
+		try {
+			const actor = await authorizeMutation(request);
+			response.status(201).json({ data: await invitations().create(actor, createInvitationSchema.parse(request.body)) });
+		} catch (error) { next(error); }
+	});
+	for (const action of ["revoke", "replace", "retry"] as const) {
+		app.post(`/api/v1/users/invitations/:id/${action}`, async (request, response, next) => {
+			try {
+				const actor = await authorizeMutation(request);
+				if (!request.body || typeof request.body !== "object" || Array.isArray(request.body) || Object.keys(request.body).length !== 0) throw new AuthError("INVALID_REQUEST", 400);
+				response.json({ data: await invitations().change(actor, userIdSchema.parse(request.params.id), action) });
+			} catch (error) { next(error); }
+		});
+	}
+	app.post("/api/v1/auth/invitations/preview", async (request, response, next) => {
+		response.setHeader("Cache-Control", "no-store");
+		try {
+			const parsed = invitationTokenSchema.safeParse(request.body);
+			if (!parsed.success) throw new AuthError("INVITATION_UNAVAILABLE", 400);
+			response.json({ data: await invitations().preview(parsed.data.token) });
+		} catch (error) { next(error); }
+	});
+	app.post("/api/v1/auth/invitations/accept", async (request, response, next) => {
+		response.setHeader("Cache-Control", "no-store");
+		try {
+			if (!invitationTokenSchema.safeParse({ token: request.body?.token }).success) throw new AuthError("INVITATION_UNAVAILABLE", 400);
+			const result = await invitations().accept(acceptInvitationSchema.parse(request.body));
+			setSessionCookies(response, result, Boolean(dependencies.production));
+			response.json({ data: { user: result.user } });
+		} catch (error) { next(error); }
+	});
+
+	app.get("/api/v1/users/:id", async (request, response, next) => {
+		try {
+			const id = userIdSchema.parse(request.params.id);
+			response.status(200).json({ data: { user: await getAdminUser(id) } });
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	app.get("/api/v1/users/:id/review-notification", async (request, response, next) => {
+		try {
+			response.json({ data: { notification: await getReviewNotification(userIdSchema.parse(request.params.id)) } });
+		} catch (error) { next(error); }
+	});
+	for (const decision of ["approve", "reject", "reopen"] as const) {
+		app.post(`/api/v1/users/:id/${decision}`, async (request, response, next) => {
+			try {
+				const { password, reason } = reviewBodySchema.parse(request.body);
+				const actor = await authorizeMutation(request, true, password);
+				response.json({ data: await decideReview(actor, userIdSchema.parse(request.params.id), decision, reason) });
+			} catch (error) { next(error); }
+		});
+	}
+	app.post("/api/v1/users/:id/review-notification/retry", async (request, response, next) => {
+		try {
+			const actor = await authorizeMutation(request);
+			const { jobId } = retryReviewSchema.parse(request.body);
+			response.json({ data: await retryReviewNotification(actor, userIdSchema.parse(request.params.id), jobId) });
+		} catch (error) { next(error); }
+	});
+
+	for (const action of ["suspend", "reactivate", "revoke-sessions"] as const) {
+		app.post(`/api/v1/users/:id/${action}`, async (request, response, next) => {
+			try {
+				const { password } = lifecycleBodySchema.parse(request.body);
+				const actor = await authorizeMutation(request, true, password);
+				response.json({ data: await changeAccount(actor, userIdSchema.parse(request.params.id), action) });
+			} catch (error) { next(error); }
+		});
+	}
+	app.patch("/api/v1/users/:id/role", async (request, response, next) => {
+		try {
+			const { role, password } = roleBodySchema.parse(request.body);
+			const actor = await authorizeMutation(request, true, password);
+			response.json({ data: await changeAccount(actor, userIdSchema.parse(request.params.id), role === "ADMIN" ? "promote" : "demote") });
+		} catch (error) { next(error); }
+	});
+
+	async function authorizeMutation(request: express.Request, recentPassword = false, password?: string) {
+		if (!dependencies.sessionService) throw new AuthError("SERVICE_UNAVAILABLE", 503);
+		const token = parseCookies(request.headers.cookie)[cookieNames(Boolean(dependencies.production)).access];
+		if (!token) throw new AuthError("AUTH_REQUIRED", 401);
+		return dependencies.sessionService.authorizeAdminMutation(token, String(request.headers["x-csrf-token"] ?? ""), request.ip ?? "unknown", recentPassword, password);
+	}
 
 	app.post("/api/v1/auth/logout", async (request, response, next) => {
 		try {

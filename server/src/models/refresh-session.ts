@@ -2,6 +2,7 @@ import mongoose, { Schema } from "mongoose";
 
 const refreshSessionSchema = new Schema(
 	{
+		adminMutationVersion: { type: Number, default: 0, select: false },
 		userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
 		familyId: { type: String, required: true, unique: true },
 		refreshTokenHash: { type: String, required: true },

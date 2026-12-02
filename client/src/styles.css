@@ -37,6 +37,8 @@
 	--color-input: var(--input);
 	--color-ring: var(--ring);
 	--color-destructive: var(--destructive);
+	--color-warning: var(--warning);
+	--color-overlay: var(--overlay);
 	--shadow-card: var(--card-shadow);
 }
 
@@ -59,6 +61,8 @@
 	--input: #d7d7d7;
 	--ring: #636363;
 	--destructive: #a52e37;
+	--warning: #8a5800;
+	--overlay: rgb(0 0 0 / 40%);
 	--card-shadow: 0 4px 18px rgb(0 0 0 / 4%);
 }
 
@@ -78,6 +82,8 @@
 	--input: #424242;
 	--ring: #aaa;
 	--destructive: #ffabae;
+	--warning: #f4ca73;
+	--overlay: rgb(0 0 0 / 70%);
 	--card-shadow: 0 4px 18px rgb(0 0 0 / 18%);
 }
 

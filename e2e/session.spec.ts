@@ -41,7 +41,7 @@ test("seeded Admin signs in, restores through refresh, and logs out", async ({
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await expect(page.getByRole("navigation", { name: "Navigation" })).toBeVisible();
 	await expect(page.getByRole("link", { name: "Stock" })).toHaveAttribute("aria-current", "page");
-	await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
+	await expect(page.getByRole("link", { name: "Users" })).toBeVisible();
 	await page.getByRole("button", { name: "Collapse sidebar" }).click();
 	await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
 	await page.reload();

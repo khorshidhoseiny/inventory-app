@@ -11,6 +11,8 @@ import { passwordPolicy } from "@inventory/shared";
 import { hashPassword } from "../security/password.js";
 import { hashRateLimitValue, hashToken } from "../security/token.js";
 
+import { fenceEmailIdentity, hasLiveInvitation, prepareEmailIdentity } from "../invitations/identity.js";
+
 const emailSchema = z.string().trim().toLowerCase().email().max(254);
 
 export const emailRegistrationSchema = z
@@ -69,12 +71,15 @@ export class RegistrationService {
 
 	async register(input: EmailRegistrationInput, ip: string): Promise<void> {
 		const normalized = emailRegistrationSchema.parse(input);
+		await prepareEmailIdentity(normalized.email);
 		const passwordHash = await hashPassword(normalized.password);
 		let jobId: Types.ObjectId | undefined;
 
 		try {
 			await mongoose.connection.transaction(async (session) => {
 				const now = this.#now();
+				await fenceEmailIdentity(normalized.email, session);
+				if (await hasLiveInvitation(normalized.email, now, session)) return;
 				let existing = await User.findOne({ email: normalized.email }).session(
 					session,
 				);
@@ -285,7 +290,7 @@ export class RegistrationService {
 				session,
 			),
 			EmailDeliveryJob.updateMany(
-				{ userId, status: { $in: ["pending", "processing"] } },
+				{ userId, kind: "EMAIL_VERIFICATION", status: { $in: ["pending", "processing"] } },
 				{ $set: { status: "cancelled" } },
 			).session(session),
 		]);
